@@ -1,0 +1,41 @@
+1. Create the docker image 
+
+# Make script executable
+chmod +x build.sh
+
+# Run the build script
+./build.sh
+
+2. Run the docker container 
+
+# Run the container in detached mode
+docker run -d --name timeseries_dcont -p 8080:80 timeseries
+
+3. Connect to the container
+
+docker exec -it timeseries_dcont /bin/bash
+
+docker run -d \
+  --name timeseries_dcont \
+  -p 8888:8888 \
+  --mount type=bind,source=/home/kjspa/NTUA/vs_workspace/Time-Series-RE,target=/Time-Series-RE \
+  timeseries
+
+docker run -d \
+  --name timeseries_dcont \
+  -p 8888:8888 \
+  -v /home/kjspa/NTUA/vs_workspace/Time-Series-RE:/Time-Series-RE \
+  timeseries
+
+docker run -d \
+  --name times_dcont \
+  -p 8888:8888 \
+  -v /home/kjspa/NTUA/vs_workspace/Time-Series-RE:/Time-Series-RE \
+  times
+
+docker run -d \
+  --name timeseries_dcont \
+  -p 8888:8888 \
+  --mount type=bind,source=/home/kjspa/NTUA/vs_workspace/Time-Series-RE,target=/Time-Series-RE \
+  -v "$(pwd)":/app \
+  timeseries

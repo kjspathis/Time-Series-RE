@@ -12,6 +12,7 @@ import torch.nn.parallel
 import torch.distributed as dist
 import wandb
 from torch.nn import functional as F
+import sys
 
 
 class TrainValidsTestTimeSeriesForecasting:
@@ -91,10 +92,10 @@ class TrainValidsTestTimeSeriesForecasting:
 
         ## Declare optimizer
         self.lr = lr
-        if (optimizer == 'MSE'): 
+        if (optimizer == 'SGD'): 
             # 5e-4
             self.optimizer = torch.optim.SGD(self.model.parameters(), lr=self.lr, momentum=0.9, weight_decay=1e-3)                  # for SGD
-        elif (optimizer == 'MAE'): 
+        elif (optimizer == 'Adam'): 
             self.optimizer = torch.optim.Adam(self.model.parameters(), lr=lr, weight_decay=5e-4)                                    # for Adam
         else:
             print("Wrong optimizer")
@@ -111,10 +112,10 @@ class TrainValidsTestTimeSeriesForecasting:
             print("No Scheduler declared")
         
         self.model_name = model_state
-        self.total_model_state = "/models/" + model_state + ".pth"   
+        self.total_model_state = "/Time-Series-RE/logs/trained_models/" + model_state + ".pth"   
         print("The model will be saved in ", self.total_model_state)
         self.csv_results_filename = csv_results_filename
-        self.dir_to_save = "/training_stats/" + csv_results_filename + "/"
+        self.dir_to_save = "/Time-Series-RE/logs/training_stats/" + csv_results_filename + "/"
         os.makedirs(self.dir_to_save, exist_ok=True)
         if not in_media_train:
             # Initialize the csv files to save the training and validation stats
@@ -204,15 +205,40 @@ class TrainValidsTestTimeSeriesForecasting:
 
         train_batch_losses_helper = []
         for idx, batch in enumerate(self.train_loader):
-            inputs, targets = batch["inputs"], batch["inputs"]
+            # inputs, targets = batch["inputs"], batch["inputs"]
+            inputs, targets = batch
+            #print("Shape of inputs:", inputs.shape, "Shape of targets:", targets.shape)
+            
             inputs = inputs.to(self.device)
             targets = targets.to(self.device)
             # zero the parameter gradients
             self.optimizer.zero_grad()
             # forward -> predictions
             predictions = self.model(inputs)
+            
+            # print("Shape of predictions:", predictions.shape, "Shape of targets:", targets.shape)
+            # print("Type of predictions:", type(predictions), "Type of targets:", type(targets))
+            # print("predictions:", predictions, "targets:", targets)
+            
+            #print("Criterion is:", self.criterion)
+            # print(
+            #     f"predictions → min {predictions.min().item():.3e}, "
+            #     f"max {predictions.max().item():.3e}, "
+            #     f"has_nan {torch.isnan(predictions).any().item()}, "
+            #     f"has_inf {torch.isinf(predictions).any().item()}"
+            # )
+            # print(
+            #     f"targets     → min {targets.min().item():.3e}, "
+            #     f"max {targets.max().item():.3e}, "
+            #     f"has_nan {torch.isnan(targets).any().item()}, "
+            #     f"has_inf {torch.isinf(targets).any().item()}"
+            # )
+            
             # find the loss
             train_loss = self.criterion(predictions, targets)
+            if torch.isnan(train_loss).item():
+                print("Loss is already NaN right after forward + criterion!")
+
             train_batch_losses_helper.append(train_loss.item())
             if idx % self.checkpoint == 0 and idx != 0:
                 checkpoint_loss = sum(train_batch_losses_helper[idx-self.checkpoint:idx])/self.checkpoint
@@ -255,7 +281,9 @@ class TrainValidsTestTimeSeriesForecasting:
         val_batch_losses_helper = []
         with torch.no_grad():
             for idx, batch in enumerate(tqdm(self.valid_loader, desc="Validation")):
-                inputs, targets = batch["inputs"], batch["inputs"]
+                # inputs, targets = batch["inputs"], batch["inputs"]
+                inputs, targets = batch
+
                 inputs = inputs.to(self.device)
                 targets = targets.to(self.device)
                 
@@ -315,7 +343,9 @@ class TrainValidsTestTimeSeriesForecasting:
         eval_batch_losses = []
         with torch.no_grad():
             for idx, batch in enumerate(tqdm(self.test_loader, desc="Evaluation of set")):
-                inputs, targets = batch["inputs"], batch["inputs"]
+                # inputs, targets = batch["inputs"], batch["inputs"]
+                inputs, targets = batch
+
                 inputs = inputs.to(self.device)
                 targets = targets.to(self.device)
                 
@@ -334,6 +364,7 @@ class TrainValidsTestTimeSeriesForecasting:
             eval_writer = csv.writer(csv_eval)
             eval_writer.writerow(eval_results_row)
 
+        print(f"Evaluation Loss: {eval_loss:.6f}")
         
         # if "DONT SAVE" not in self.total_model_state:
         #     torch.save(self.model.state_dict(), self.total_model_state)
