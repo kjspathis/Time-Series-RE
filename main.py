@@ -26,9 +26,12 @@ from dataloaders.load_dam_price_data import TimeSeriesDatasetPT, TimeSeriesDatas
 
 #_____________________________________________ Models Libraries Load ______________________________________________________________#
 from models.lstm import LSTM
+#from transformers import AutoModelForCausalLM
+from models.epf_transformer import BaseDailyElectricTransformer
 
 #_____________________________________________ Training Libraries Load ______________________________________________________________#
 from trainers.train_ts import TrainValidsTestTimeSeriesForecasting
+from trainers.results_onthefly import ResultsOnTheFlyTSForecasting
 
 #_____________________________________________ Utils Libraries Load ______________________________________________________________#
 from utils.configs_timeseries import get_timeseries_args
@@ -97,10 +100,22 @@ def main():
         print("Using Transformer model for time series forecasting")
     
     elif args.model_name == "lstm":
+        #model = AutoModelForCausalLM.from_pretrained('thuml/timer-base-84m', trust_remote_code=True)
+
+        model = BaseDailyElectricTransformer(
+            embedding_dim=32,
+            num_heads=8,
+            dim_feedforward=128,
+            num_layers=6,
+            normalize_first=False,
+            dropout=0.2,
+            activation="relu",
+        )
+        
         print("Using LSTM model for time series forecasting")
         # Define the LSTM model here
         # model = LSTMModel(input_size, hidden_size, num_layers, output_size)
-        model = LSTM(input_size=1, output_size=24, hidden_size=64, num_layers=2)
+        #model = LSTM(input_size=1, output_size=24, hidden_size=64, num_layers=2)
 
     else:
         print("Wrong choice for the model name! Options are : timesfm, informer, transformer")
@@ -360,9 +375,21 @@ def main():
                 sys.exit()
 
         elif args.train_or_results == "load_n_show":
-            print("Training with train_valid_test split - results under construction...")
             if args.pytorch_or_huggingface == "pytorch":
-                print("Loading model and showing results under construction...")
+                results_generator = ResultsOnTheFlyTSForecasting(
+                    model=model,
+                    test_loader=test_loader_pt,
+                    criterion=nn.MSELoss(),
+                    model_state=results_name + "model_" + args.date, 
+                    csv_results_filename=results_name + args.date,
+                    device=device,
+                    date=args.date,
+                    production_or_development=args.production_or_development
+                )
+                
+                #results_generator.evaluate_model()
+                results_generator.plot_representative_predictions()
+
             elif args.pytorch_or_huggingface == "huggingface":
                 print("Loading model and showing results under construction...")
             else:
