@@ -24,9 +24,12 @@ from dataloaders.load_dam_price_data import TimeSeriesDatasetPT, TimeSeriesDatas
 
 #_____________________________________________ Models Libraries Load ______________________________________________________________#
 from models.lstm import LSTM
+#from transformers import AutoModelForCausalLM
+from models.epf_transformer import BaseDailyElectricTransformer
 
 #_____________________________________________ Training Libraries Load ______________________________________________________________#
 from trainers.train_ts import TrainValidsTestTimeSeriesForecasting
+from trainers.results_onthefly import ResultsOnTheFlyTSForecasting
 
 #_____________________________________________ Utils Libraries Load ______________________________________________________________#
 from utils.configs_timeseries import get_timeseries_args
@@ -369,9 +372,21 @@ def main():
                 sys.exit()
 
         elif args.train_or_results == "load_n_show":
-            print("Training with train_valid_test split - results under construction...")
             if args.pytorch_or_huggingface == "pytorch":
-                print("Loading model and showing results under construction...")
+                results_generator = ResultsOnTheFlyTSForecasting(
+                    model=model,
+                    test_loader=test_loader_pt,
+                    criterion=nn.MSELoss(),
+                    model_state=results_name + "model_" + args.date, 
+                    csv_results_filename=results_name + args.date,
+                    device=device,
+                    date=args.date,
+                    production_or_development=args.production_or_development
+                )
+                
+                #results_generator.evaluate_model()
+                results_generator.plot_representative_predictions()
+
             elif args.pytorch_or_huggingface == "huggingface":
                 print("Loading model and showing results under construction...")
             else:

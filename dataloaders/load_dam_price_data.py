@@ -48,7 +48,7 @@ class TimeSeriesDatasetPT(PTDataset):
             data_filename, 
             x_len, 
             y_len, 
-            transform=True,
+            transform=False,
             choose_flatten=False
         ):
         

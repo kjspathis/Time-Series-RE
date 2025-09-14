@@ -112,10 +112,14 @@ class TrainValidsTestTimeSeriesForecasting:
             print("No Scheduler declared")
         
         self.model_name = model_state
-        self.total_model_state = "/Time-Series-RE/logs/trained_models/" + model_state + ".pth"   
+        #self.total_model_state = "/Time-Series-RE/logs/trained_models/" + model_state + ".pth"
+        self.total_model_state = "/home/kjspa/NTUA/vs_workspace/Time-Series-RE/logs/trained_models/" + model_state + ".pth"   
         print("The model will be saved in ", self.total_model_state)
+        
         self.csv_results_filename = csv_results_filename
-        self.dir_to_save = "/Time-Series-RE/logs/training_stats/" + csv_results_filename + "/"
+        #self.dir_to_save = "/Time-Series-RE/logs/training_stats/" + csv_results_filename + "/"
+        self.dir_to_save = "/home/kjspa/NTUA/vs_workspace/Time-Series-RE/logs/training_stats/" + csv_results_filename + "/"
+
         os.makedirs(self.dir_to_save, exist_ok=True)
         if not in_media_train:
             # Initialize the csv files to save the training and validation stats
