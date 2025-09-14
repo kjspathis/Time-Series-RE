@@ -6,6 +6,41 @@ from sklearn.preprocessing import StandardScaler, MinMaxScaler
 from datasets import Dataset as HFDataset  # Hugging Face Dataset
 import matplotlib.pyplot as plt
 import sys
+import os
+
+
+def timeseries_np(
+        data_filename, 
+        data_type,
+        x_len, 
+        y_len, 
+        step=24,
+        transform=True
+    ):
+    
+    if data_filename.endswith('.xlsx'):
+        df = pd.read_excel(data_filename, engine='openpyxl')
+    elif data_filename.endswith('.csv'):
+        df = pd.read_csv(data_filename)
+    else:
+        raise ValueError("Unsupported file format. Please provide a .xlsx or .csv file.")
+
+    series = df[data_type].astype(float).dropna().to_numpy()
+
+    Xs, Ys = [], []
+    for i in range(0, len(series) - x_len - y_len + 1, step):
+        Xs.append(series[i:i + x_len])                  
+        Ys.append(series[i + x_len:i + x_len + y_len])  
+
+    Xs, Ys = np.array(Xs), np.array(Ys)
+
+    if transform:
+        scaler = MinMaxScaler()
+        num_samples, x_length = Xs.shape
+        Xs = scaler.fit_transform(Xs.reshape(-1, 1)).reshape(num_samples, x_length)
+        Ys = scaler.transform(Ys.reshape(-1, 1)).reshape(num_samples, y_len)
+    
+    return Xs, Ys
 
 class TimeSeriesDatasetPT(PTDataset):
     def __init__(
@@ -16,38 +51,17 @@ class TimeSeriesDatasetPT(PTDataset):
             transform=True,
             choose_flatten=False
         ):
-        df = pd.read_excel(data_filename, engine='openpyxl')
+        
+        # df = pd.read_excel(data_filename, engine='openpyxl')
+        if data_filename.endswith('.xlsx'):
+            df = pd.read_excel(data_filename, engine='openpyxl')
+        elif data_filename.endswith('.csv'):
+            df = pd.read_csv(data_filename)
+        else:
+            raise ValueError("Unsupported file format. Please provide a .xlsx or .csv file.")
+
         df['DateTime'] = pd.to_datetime(df['DateTime'])
         df.set_index('DateTime', inplace=True)
-
-        # # Check for missing values
-        # null_in_dam = df['DAM'].isnull().values.sum()
-        # print(f"Number of missing values in 'DAM' column: {null_in_dam}")
-
-        # # Show which timestamps have missing values:
-        # null_rows = df[df['DAM'].isnull()]
-        # print(f"Rows where DAM is missing: {null_rows}")
-
-        # # Check for NaN values
-        # nan_in_dam = df['DAM'].isna().values.sum()
-        # print(f"Number of NaN values in 'DAM' column: {nan_in_dam}")
-
-        # # Show which timestamps have NaN:
-        # nan_rows = df[df['DAM'].isna()]
-        # print(f"Rows where DAM is NaN: {nan_rows}")
-        
-        # # Count how many negative values there are:
-        # neg_in_dam = (df['DAM'] < 0).sum()
-        # print(f"Number of negative DAM values: {neg_in_dam}")
-
-        # # Show which timestamps have DAM < 0:
-        # neg_rows = df[df['DAM'] < 0]
-        # print(f"Rows where DAM is negative: {neg_rows}")
-
-        # # Make negative values positive
-        # df['DAM'] = df['DAM'].abs()
-        # neg_rows = df[df['DAM'] < 0]
-        # print(f"Rows where DAM is negative: {neg_rows}")
 
         # Make negative values positive
         df['DAM'] = df['DAM'].abs()
@@ -177,7 +191,8 @@ class TimeSeriesDatasetHF:
     
 if __name__ == "__main__":
     # Example usage
-    file_path = "/Time-Series-RE/assets/datasets/samples/Rener/All_Markets_merged.xlsx"
+    # file_path = "/Time-Series-RE/assets/datasets/samples/Rener/All_Markets_merged.xlsx"
+    file_path = "/Users/kspathis/Documents/vs_code_space/R-E/Time-Series-RE/assets/datasets/All_Markets_merged.xlsx"
     dataset = TimeSeriesDatasetPT(
         data_filename=file_path,
         x_len=24,
@@ -190,6 +205,7 @@ if __name__ == "__main__":
     print(f"Sample 0: x={x_0.shape}, y={y_0.shape}")
     x_0, y_0 = x_0.flatten(), y_0.flatten()
     print(f"Sample 0: x={x_0.shape}, y={y_0.shape}")
+    # print(f"Sample 0: x={x_0}, y={y_0}")
     plt.figure(figsize=(12, 6))
     plt.plot(range(24), x_0.numpy(), label='Input (Past Values)', color='blue')
     plt.plot(range(24, 48), y_0.numpy(), label='Target (Future Values)', color='orange')    
@@ -209,4 +225,35 @@ if __name__ == "__main__":
     #     print(f"Sample {i}: x={x}, y={y}")
     #     if i >= 2:
     #         break
-    
+
+###############################################
+###############################################
+
+# # Check for missing values
+# null_in_dam = df['DAM'].isnull().values.sum()
+# print(f"Number of missing values in 'DAM' column: {null_in_dam}")
+
+# # Show which timestamps have missing values:
+# null_rows = df[df['DAM'].isnull()]
+# print(f"Rows where DAM is missing: {null_rows}")
+
+# # Check for NaN values
+# nan_in_dam = df['DAM'].isna().values.sum()
+# print(f"Number of NaN values in 'DAM' column: {nan_in_dam}")
+
+# # Show which timestamps have NaN:
+# nan_rows = df[df['DAM'].isna()]
+# print(f"Rows where DAM is NaN: {nan_rows}")
+
+# # Count how many negative values there are:
+# neg_in_dam = (df['DAM'] < 0).sum()
+# print(f"Number of negative DAM values: {neg_in_dam}")
+
+# # Show which timestamps have DAM < 0:
+# neg_rows = df[df['DAM'] < 0]
+# print(f"Rows where DAM is negative: {neg_rows}")
+
+# # Make negative values positive
+# df['DAM'] = df['DAM'].abs()
+# neg_rows = df[df['DAM'] < 0]
+# print(f"Rows where DAM is negative: {neg_rows}")

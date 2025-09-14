@@ -10,9 +10,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 # from torchsummary import summary as torchsummary_summary
 from torch.utils.data import Dataset, Subset, DataLoader, WeightedRandomSampler, random_split
-# from timesfm.model import TimesFM 
-# import timesfm
-#from timesfm import TimesFM 
+import timesfm
 import wandb
 
 # from transformers import Trainer, TrainingArguments
@@ -32,50 +30,48 @@ from trainers.train_ts import TrainValidsTestTimeSeriesForecasting
 
 #_____________________________________________ Utils Libraries Load ______________________________________________________________#
 from utils.configs_timeseries import get_timeseries_args
+from utils.load_config_ts import load_timeseries_args
 
 
 def main():
-    args = get_timeseries_args()
+    # args = get_timeseries_args()
+    args = load_timeseries_args()
 
     # Set random seed for reproducibility
     seed_value = 42
     np.random.seed(seed_value)
     torch.manual_seed(seed_value)
+
     # Create a dedicated generator for random_split
     generator = torch.Generator().manual_seed(seed_value)
 
     is_cuda = torch.cuda.is_available()
     print(torch.cuda.device_count())
-
     if is_cuda:
         device = torch.device("cuda:"+args.device)
-        print("GPU is available")
+        # print(f"GPU is available - {torch.cuda.get_device_name(int(args.device))} used")
+        print(f"GPU is available - {device} used")
     else:
         device = torch.device("cpu")
         print("GPU not available, CPU used")
-    print(device)
     
     ###################################################################################################################
     ### Define the model ##############################################################################################
     ###################################################################################################################
-    if args.model_name == "timesfm":
-        print("Using TimesFM model for time series forecasting")
-        # model = TimesFM.from_pretrained("google/timesfm-1.0-200m-pytorch")
-        # model.eval()
-        # model = timesfm.TimesFm(
-        #     hparams=timesfm.TimesFmHparams(
-        #         backend="gpu",
-        #         per_core_batch_size=32,
-        #         horizon_len=128,
-        #         num_layers=50,
-        #         use_positional_embedding=False,
-        #         context_len=2048,
-        #     ),
-        #     checkpoint=timesfm.TimesFmCheckpoint(
-        #         huggingface_repo_id="google/timesfm-2.0-500m-pytorch"),
-        # )
-    
-    elif args.model_name == "informer":
+    if args.model_arch.model_name == "timesfm":
+        model = timesfm.TimesFm(
+            hparams=timesfm.TimesFmHparams(
+                backend=device,          
+                horizon_len=args.model_arch.timesfm.output_size,      
+                # context_len is auto-chosen, but since Xs are length 24, the model will see exactly 24
+            ),
+            checkpoint=timesfm.TimesFmCheckpoint(
+                huggingface_repo_id="google/timesfm-1.0-200m-pytorch"
+            ),
+        )
+        
+    elif args.model_arch.model_name == "informer":
+        print("Using Informer model for time series forecasting")
         # # Define the configuration for the Informer model
         # config = TimeSeriesTransformerConfig(
         #     d_model=512,
@@ -93,14 +89,18 @@ def main():
         
         model = AutoModelForTimeSeriesForecasting.from_pretrained("huggingface/informer-energy")
 
-    elif args.model_name == "transformer":
+    elif args.model_arch.model_name == "transformer":
         print("Using Transformer model for time series forecasting")
     
-    elif args.model_name == "lstm":
-        print("Using LSTM model for time series forecasting")
+    elif args.model_arch.model_name == "lstm":
         # Define the LSTM model here
         # model = LSTMModel(input_size, hidden_size, num_layers, output_size)
-        model = LSTM(input_size=1, output_size=24, hidden_size=64, num_layers=2)
+        model = LSTM(
+            input_size=args.model_arch.lstm.input_size, 
+            output_size=args.model_arch.lstm.output_size, 
+            hidden_size=args.model_arch.lstm.hidden_size, 
+            num_layers=args.model_arch.lstm.num_layers
+        )
 
     else:
         print("Wrong choice for the model name! Options are : timesfm, informer, transformer")
@@ -132,9 +132,9 @@ def main():
     # valid_ds   = Subset(nyiso_dataset, valid_idx)
     # test_ds  = Subset(nyiso_dataset, test_idx)
 
-    # train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=False, drop_last=False)
-    # valid_loader   = DataLoader(valid_ds,   batch_size=args.batch_size, shuffle=False, drop_last=False)
-    # test_loader  = DataLoader(test_ds,  batch_size=args.batch_size, shuffle=False, drop_last=False)
+    # train_loader = DataLoader(train_ds, batch_size=args.train.batch_size, shuffle=False, drop_last=False)
+    # valid_loader   = DataLoader(valid_ds,   batch_size=args.train.batch_size, shuffle=False, drop_last=False)
+    # test_loader  = DataLoader(test_ds,  batch_size=args.train.batch_size, shuffle=False, drop_last=False)
 
     # # now you have 70%/20%/10% of your sliding-window samples in order
     # print(f"Train samples: {len(train_ds)}, Validation samples: {len(valid_ds)}, Test samples: {len(test_ds)}")
@@ -143,11 +143,10 @@ def main():
     #     print(f"Input shape: {batch['input'].shape}, Target shape: {batch['target'].shape}")
     #     break
 
-    #path_to_datasets = args.path_to_datasets
-    if args.dataset == "Rener": 
+    if args.dataset.ds_name == "Rener": 
         if args.pytorch_or_huggingface == "pytorch":
             pt_dataset = TimeSeriesDatasetPT(
-                data_filename=args.path_to_datasets+'samples/Rener/All_Markets_merged.xlsx',
+                data_filename=args.dataset.path_to_datasets+'samples/Rener/All_Markets_merged.xlsx',
                 x_len=24,
                 y_len=24
             )
@@ -169,9 +168,9 @@ def main():
             test_ds_pt  = Subset(pt_dataset, test_idx_pt)
 
             # Create data loaders
-            train_loader_pt = DataLoader(train_ds_pt, batch_size=args.batch_size, shuffle=False)
-            valid_loader_pt = DataLoader(valid_ds_pt, batch_size=args.batch_size, shuffle=False)
-            test_loader_pt  = DataLoader(test_ds_pt, batch_size=args.batch_size, shuffle=False)
+            train_loader_pt = DataLoader(train_ds_pt, batch_size=args.train.batch_size, shuffle=False)
+            valid_loader_pt = DataLoader(valid_ds_pt, batch_size=args.train.batch_size, shuffle=False)
+            test_loader_pt  = DataLoader(test_ds_pt, batch_size=args.train.batch_size, shuffle=False)
             
             # Print dataset sizes
             print(f"Train samples: {len(train_ds_pt)}, Validation samples: {len(valid_ds_pt)}, Test samples: {len(test_ds_pt)}")
@@ -183,7 +182,7 @@ def main():
 
         elif args.pytorch_or_huggingface == "huggingface":
             hf_dataset_obj = TimeSeriesDatasetHF(
-                data_filename=args.path_to_datasets+'samples/Rener/All_Markets_merged.xlsx',
+                data_filename=args.dataset.path_to_datasets+'samples/Rener/All_Markets_merged.xlsx',
                 x_len=24,
                 y_len=24
             )
@@ -217,9 +216,9 @@ def main():
             print("Wrong choice for the pytorch or huggingface option! Options are : pytorch, huggingface")
             sys.exit()
 
-    elif args.dataset == "UTSD":
+    elif args.dataset.ds_name == "UTSD":
         print("Loading UTSD dataset...")
-    elif args.dataset == "NYISO":
+    elif args.dataset.ds_name == "NYISO":
         print("Loading NYISO dataset...")
     else:
         print("Wrong choice for the dataset! Options are : Rener, UTS, NYISO")
@@ -230,7 +229,7 @@ def main():
     ###################################################################################################################
 
     results_name = args.model_name + "_energy_market_"
-    if args.split == 'train_test':
+    if args.dataset.split == 'train_test':
         if args.train_or_results == "train":
             print("Training with train_test split - train under construction...")
         elif args.train_or_results == "results":
@@ -239,18 +238,26 @@ def main():
             print("Wrong choice for the type of the problem! Options are : train, results")
             sys.exit()
             
-    elif args.split == "train_valid_test":
+    elif args.dataset.split == "train_valid_test":
+        if args.train.loss_method == "MSE":
+            criterion = nn.MSELoss()
+        elif args.train.loss_method == "MAE":
+            criterion = nn.L1Loss()
+        else:
+            print("Wrong choice for the loss method! Options are : MSE, MAE")
+            sys.exit()
+
         if args.train_or_results == "train":
             if args.pytorch_or_huggingface == "pytorch":
                 wandb_run = wandb.init(project="dam-energy-market", config={
                     "architecture": args.model_name,
-                    "dataset": args.dataset,
-                    "batch_size": args.batch_size,
-                    "epochs": args.epochs,
-                    "optimizer": args.optimizer,
-                    "learning_rate": args.learning_rate,
-                    "lr_scheduler": args.learning_rate_scheduler,
-                    "criterion": nn.MSELoss()
+                    "dataset": args.dataset.ds_name,
+                    "batch_size": args.train.batch_size,
+                    "epochs": args.train.epochs,
+                    "optimizer": args.train.optimizer,
+                    "learning_rate": args.train.learning_rate,
+                    "lr_scheduler": args.train.learning_rate_scheduler,
+                    "criterion": criterion
                 })
                 tvt_trainer = TrainValidsTestTimeSeriesForecasting(
                     wandb_run=wandb_run,
@@ -258,23 +265,23 @@ def main():
                     train_loader=train_loader_pt, 
                     valid_loader=valid_loader_pt,
                     test_loader=test_loader_pt,
-                    epochs=args.epochs, 
-                    optimizer=args.optimizer, 
-                    criterion=nn.MSELoss(),
-                    lr=args.learning_rate, 
-                    lr_scheduler=args.learning_rate_scheduler,
+                    epochs=args.train.epochs, 
+                    optimizer=args.train.optimizer, 
+                    criterion=criterion,
+                    lr=args.train.learning_rate, 
+                    lr_scheduler=args.train.learning_rate_scheduler,
                     model_state=results_name + "model_" + args.date, 
                     csv_results_filename=results_name + args.date,
-                    checkpoint=args.checkpoint, 
-                    pretrained_or_simple=args.pretrained_or_scratch_model,
+                    checkpoint=args.train.checkpoint, 
+                    pretrained_or_simple=args.train.pretrained_or_scratch_model,
                     device=device,
-                    early_stopping=args.early_stopping,
-                    in_media_train=args.in_media_train,
+                    early_stopping=args.train.early_stopping,
+                    in_media_train=args.train.in_media_train,
                     pretrained_model_path=None, 
                     production_or_development=args.production_or_development
                 )
 
-                for i in range(0, args.epochs):
+                for i in range(0, args.train.epochs):
                     if tvt_trainer.get_stop_training() == False:
                         tvt_trainer.train_one_epoch(epoch=i)
                         # print(100*"=")
@@ -285,9 +292,9 @@ def main():
             elif args.pytorch_or_huggingface == "huggingface":
                 training_args = TrainingArguments(
                     output_dir="./output",
-                    per_device_train_batch_size=16,
-                    num_train_epochs=10,
-                    learning_rate=5e-4,
+                    per_device_train_batch_size=args.train.batch_size,
+                    num_train_epochs=args.train.epochs,
+                    learning_rate=args.train.learning_rate,
                     logging_dir="./logs",
                     save_total_limit=2,
                     logging_steps=10,
@@ -310,13 +317,13 @@ def main():
             if args.pytorch_or_huggingface == "pytorch":
                 wandb_run = wandb.init(project="dam-energy-market", config={
                     "architecture": args.model_name,
-                    "dataset": args.dataset,
-                    "batch_size": args.batch_size,
-                    "epochs": args.epochs,
-                    "optimizer": args.optimizer,
-                    "learning_rate": args.learning_rate,
-                    "lr_scheduler": args.learning_rate_scheduler,
-                    "criterion": nn.MSELoss()
+                    "dataset": args.dataset.ds_name,
+                    "batch_size": args.train.batch_size,
+                    "epochs": args.train.epochs,
+                    "optimizer": args.train.optimizer,
+                    "learning_rate": args.train.learning_rate,
+                    "lr_scheduler": args.train.learning_rate_scheduler,
+                    "criterion": criterion
                 })
                 tvt_trainer = TrainValidsTestTimeSeriesForecasting(
                     wandb_run=wandb_run,
@@ -324,23 +331,23 @@ def main():
                     train_loader=train_loader_pt, 
                     valid_loader=valid_loader_pt,
                     test_loader=test_loader_pt,
-                    epochs=args.epochs, 
-                    optimizer=args.optimizer, 
-                    criterion=nn.MSELoss(),
-                    lr=args.learning_rate, 
-                    lr_scheduler=args.learning_rate_scheduler,
+                    epochs=args.train.epochs, 
+                    optimizer=args.train.optimizer, 
+                    criterion=criterion,
+                    lr=args.train.learning_rate, 
+                    lr_scheduler=args.train.learning_rate_scheduler,
                     model_state=results_name + "model_" + args.date, 
                     csv_results_filename=results_name + args.date,
-                    checkpoint=args.checkpoint, 
-                    pretrained_or_simple=args.pretrained_or_scratch_model,
+                    checkpoint=args.train.checkpoint, 
+                    pretrained_or_simple=args.train.pretrained_or_scratch_model,
                     device=device,
-                    early_stopping=args.early_stopping,
-                    in_media_train=args.in_media_train,
+                    early_stopping=args.train.early_stopping,
+                    in_media_train=args.train.in_media_train,
                     pretrained_model_path=None, 
                     production_or_development=args.production_or_development
                 )
 
-                # for i in range(0, args.epochs):
+                # for i in range(0, args.train.epochs):
                 #     if tvt_trainer.get_stop_training() == False:
                 #         tvt_trainer.train_one_epoch(epoch=i)
                 #         # print(100*"=")
@@ -355,6 +362,8 @@ def main():
                 # outputs = model.generate(torch.tensor(last_input, dtype=torch.float32))
                 # forecast = scaler.inverse_transform(outputs.detach().numpy())
 
+            elif args.pytorch_or_huggingface == "timesfm_hc":
+                print("TimesFM results generation under construction...")
             else:
                 print("Wrong choice for the pytorch or huggingface option! Options are : pytorch, huggingface")
                 sys.exit()

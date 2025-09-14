@@ -1,11 +1,11 @@
 from argparse import ArgumentParser
 
 
-def get_timeseries_args():
+def get_timeseries_args() -> ArgumentParser:
     """ Get the arguments from the command line
 
     Returns:
-        _type_: The arguments
+        ArgumentParser: The arguments
     """
     parser = ArgumentParser()
 
