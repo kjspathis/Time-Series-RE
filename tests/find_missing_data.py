@@ -187,3 +187,35 @@ if __name__ == "__main__":
     print("X shape:", pt_dataset.X.shape)  # (num_windows, x_len)
     print("Y shape:", pt_dataset.Y.shape)  # (num_windows, y_len)
 
+
+###############################################
+###############################################
+
+# # Check for missing values
+# null_in_dam = df['DAM'].isnull().values.sum()
+# print(f"Number of missing values in 'DAM' column: {null_in_dam}")
+
+# # Show which timestamps have missing values:
+# null_rows = df[df['DAM'].isnull()]
+# print(f"Rows where DAM is missing: {null_rows}")
+
+# # Check for NaN values
+# nan_in_dam = df['DAM'].isna().values.sum()
+# print(f"Number of NaN values in 'DAM' column: {nan_in_dam}")
+
+# # Show which timestamps have NaN:
+# nan_rows = df[df['DAM'].isna()]
+# print(f"Rows where DAM is NaN: {nan_rows}")
+
+# # Count how many negative values there are:
+# neg_in_dam = (df['DAM'] < 0).sum()
+# print(f"Number of negative DAM values: {neg_in_dam}")
+
+# # Show which timestamps have DAM < 0:
+# neg_rows = df[df['DAM'] < 0]
+# print(f"Rows where DAM is negative: {neg_rows}")
+
+# # Make negative values positive
+# df['DAM'] = df['DAM'].abs()
+# neg_rows = df[df['DAM'] < 0]
+# print(f"Rows where DAM is negative: {neg_rows}")

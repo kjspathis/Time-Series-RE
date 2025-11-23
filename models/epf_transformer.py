@@ -1,13 +1,5 @@
-# deep learning libraries
 import torch
-
-# other libraries
 import math
-
-# set device
-device: torch.device = (
-    torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
-)
 
 
 class PositionalEncoding(torch.nn.Module):
@@ -206,4 +198,8 @@ if __name__ == "__main__":
         activation="relu",
     )
 
-    input_sample = 
+    x = torch.randn((10, 7, 1))
+    f = torch.randn((10, 7, 2))
+
+    y = model(x, f)
+    print(y.shape)

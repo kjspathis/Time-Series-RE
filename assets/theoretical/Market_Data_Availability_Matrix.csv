@@ -1,0 +1,5 @@
+Market,DAM available until,IDA1 available until,IDA2 available until,IDA3 available until
+DAM,today-1,today-1,today-1,today-1
+IDA1,today,today-1,today-1,today-1
+IDA2,today,today,today-1,today-1
+IDA3,today,today,today,today-1

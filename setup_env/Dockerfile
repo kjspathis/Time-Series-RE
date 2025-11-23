@@ -1,62 +1,33 @@
-# Accept base image and GPU flag as build arguments
-ARG BASE_IMAGE=python:3.10-slim
-ARG USE_GPU=false
-FROM ${BASE_IMAGE}
+# Base image with Python 3.10
+FROM python:3.10-slim
 
-# Set build args again inside the build stage
-ARG USE_GPU
-
-# Set the working directory
-#WORKDIR /app
+# Set environment variables
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 
 
 # Install system dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-get install -y \
     build-essential \
+    git \
     curl \
     wget \
-    vim \
     nano \
-    git \
-    libgl1-mesa-glx \
+    vim \
+    unzip \
     libglib2.0-0 \
-    ca-certificates \
+    libsm6 \
+    libxrender1 \
+    libxext6 \
+    libgl1 \             
     && rm -rf /var/lib/apt/lists/*
 
-# Install Python dependencies
-RUN pip install --upgrade pip && \
-    pip install \
-    numpy \
-    pandas \
-    matplotlib \
-    seaborn \
-    scikit-learn \
-    statsmodels \
-    xgboost \
-    lightgbm \
-    catboost \
-    prophet \
-    tensorflow \
-    torch \
-    torchvision \
-    torchaudio \
-    timesfm \
-    pytorch-lightning \
-    keras \
-    opencv-python-headless \
-    wandb \
-    jupyterlab \
-    notebook \
-    ipywidgets \
-    tqdm \
-    datasets \
-    nyisotoolkit
+# Copy requirements file (we'll define it below)
+COPY requirements.txt .
 
-# Conditionally install JAX
-RUN if [ "$USE_GPU" = "true" ]; then \
-        pip install --upgrade "jax[cuda11_cudnn82]" -f https://storage.googleapis.com/jax-releases/jax_cuda_releases.html ; \
-    else \
-        pip install --upgrade "jax[cpu]" ; \
-    fi
+# Install Python dependencies
+RUN pip install --upgrade pip && pip install -r requirements.txt
 
 # Set default command
 CMD ["jupyter", "notebook", "--ip=0.0.0.0", "--port=8888", "--allow-root"]
+

@@ -16,10 +16,9 @@ import wandb
 # from transformers import Trainer, TrainingArguments
 # from transformers import AutoModelForTimeSeriesForecasting, TimeSeriesTransformerConfig
 
-
 #_____________________________________________ Datasets Libraries Load ______________________________________________________________#
 #from dataloaders.load_utsd import UTSDataset # ModuleNotFoundError: No module named 'datasets'
-#from dataloaders.load_nyiso import NYISODataset
+# from dataloaders.load_nyiso import NYISODataset
 from dataloaders.load_dam_price_data import TimeSeriesDatasetPT, TimeSeriesDatasetHF
 
 #_____________________________________________ Models Libraries Load ______________________________________________________________#
@@ -112,42 +111,8 @@ def main():
     ###################################################################################################################
     ### Load the dataset ##############################################################################################
     ###################################################################################################################
-    # Instantiate the NYUISO dataset
-    # nyiso_dataset = NYISODataset(
-    #     data_path='lbmp_dam_h',
-    #     input_seq_len=24,
-    #     output_seq_len=24,
-    #     stride=24
-    # )
-
-    # # Compute train / valid / test split sizes
-    # n = len(nyiso_dataset)
-    # n_train = int(n * 0.7)
-    # n_valid   = int(n * 0.2)
-    # n_test  = n - n_train - n_valid
-
-    # # Define index ranges (contiguous to preserve time order)
-    # train_idx = list(range(0, n_train))
-    # valid_idx   = list(range(n_train, n_train + n_valid))
-    # test_idx  = list(range(n_train + n_valid, n))
-
-    # train_ds = Subset(nyiso_dataset, train_idx)
-    # valid_ds   = Subset(nyiso_dataset, valid_idx)
-    # test_ds  = Subset(nyiso_dataset, test_idx)
-
-    # train_loader = DataLoader(train_ds, batch_size=args.train.batch_size, shuffle=False, drop_last=False)
-    # valid_loader   = DataLoader(valid_ds,   batch_size=args.train.batch_size, shuffle=False, drop_last=False)
-    # test_loader  = DataLoader(test_ds,  batch_size=args.train.batch_size, shuffle=False, drop_last=False)
-
-    # # now you have 70%/20%/10% of your sliding-window samples in order
-    # print(f"Train samples: {len(train_ds)}, Validation samples: {len(valid_ds)}, Test samples: {len(test_ds)}")
-    # # Check the first batch
-    # for batch in train_loader:
-    #     print(f"Input shape: {batch['input'].shape}, Target shape: {batch['target'].shape}")
-    #     break
-
     if args.dataset.ds_name == "Rener": 
-        if args.pytorch_or_huggingface == "pytorch":
+        if args.compatibility_method == "pytorch":
             pt_dataset = TimeSeriesDatasetPT(
                 data_filename=args.dataset.path_to_datasets+'samples/Rener/All_Markets_merged.xlsx',
                 x_len=24,
@@ -183,7 +148,7 @@ def main():
             #     print(f"Input sample: {pt_x[0]}, Target sample: {pt_y[0]}")
             #     break
 
-        elif args.pytorch_or_huggingface == "huggingface":
+        elif args.compatibility_method == "huggingface":
             hf_dataset_obj = TimeSeriesDatasetHF(
                 data_filename=args.dataset.path_to_datasets+'samples/Rener/All_Markets_merged.xlsx',
                 x_len=24,
@@ -223,6 +188,39 @@ def main():
         print("Loading UTSD dataset...")
     elif args.dataset.ds_name == "NYISO":
         print("Loading NYISO dataset...")
+        # # Instantiate the NYUISO dataset
+        # nyiso_dataset = NYISODataset(
+        #     data_path='lbmp_dam_h',
+        #     input_seq_len=24,
+        #     output_seq_len=24,
+        #     stride=24
+        # )
+
+        # # Compute train / valid / test split sizes
+        # n = len(nyiso_dataset)
+        # n_train = int(n * 0.7)
+        # n_valid   = int(n * 0.2)
+        # n_test  = n - n_train - n_valid
+
+        # # Define index ranges (contiguous to preserve time order)
+        # train_idx = list(range(0, n_train))
+        # valid_idx   = list(range(n_train, n_train + n_valid))
+        # test_idx  = list(range(n_train + n_valid, n))
+
+        # train_ds = Subset(nyiso_dataset, train_idx)
+        # valid_ds   = Subset(nyiso_dataset, valid_idx)
+        # test_ds  = Subset(nyiso_dataset, test_idx)
+
+        # train_loader = DataLoader(train_ds, batch_size=args.train.batch_size, shuffle=False, drop_last=False)
+        # valid_loader   = DataLoader(valid_ds,   batch_size=args.train.batch_size, shuffle=False, drop_last=False)
+        # test_loader  = DataLoader(test_ds,  batch_size=args.train.batch_size, shuffle=False, drop_last=False)
+
+        # # now you have 70%/20%/10% of your sliding-window samples in order
+        # print(f"Train samples: {len(train_ds)}, Validation samples: {len(valid_ds)}, Test samples: {len(test_ds)}")
+        # # Check the first batch
+        # for batch in train_loader:
+        #     print(f"Input shape: {batch['input'].shape}, Target shape: {batch['target'].shape}")
+        #     break
     else:
         print("Wrong choice for the dataset! Options are : Rener, UTS, NYISO")
         sys.exit()
@@ -230,8 +228,7 @@ def main():
     ###################################################################################################################
     ### Define the training method ####################################################################################
     ###################################################################################################################
-
-    results_name = args.model_name + "_energy_market_"
+    results_name = args.model_arch.model_name + "_energy_market_"
     if args.dataset.split == 'train_test':
         if args.train_or_results == "train":
             print("Training with train_test split - train under construction...")
@@ -240,18 +237,10 @@ def main():
         else:
             print("Wrong choice for the type of the problem! Options are : train, results")
             sys.exit()
-            
+                   
     elif args.dataset.split == "train_valid_test":
-        if args.train.loss_method == "MSE":
-            criterion = nn.MSELoss()
-        elif args.train.loss_method == "MAE":
-            criterion = nn.L1Loss()
-        else:
-            print("Wrong choice for the loss method! Options are : MSE, MAE")
-            sys.exit()
-
         if args.train_or_results == "train":
-            if args.pytorch_or_huggingface == "pytorch":
+            if args.compatibility_method == "pytorch":
                 wandb_run = wandb.init(project="dam-energy-market", config={
                     "architecture": args.model_name,
                     "dataset": args.dataset.ds_name,
@@ -260,7 +249,7 @@ def main():
                     "optimizer": args.train.optimizer,
                     "learning_rate": args.train.learning_rate,
                     "lr_scheduler": args.train.learning_rate_scheduler,
-                    "criterion": criterion
+                    "criterion": args.train.loss_method
                 })
                 tvt_trainer = TrainValidsTestTimeSeriesForecasting(
                     wandb_run=wandb_run,
@@ -270,7 +259,7 @@ def main():
                     test_loader=test_loader_pt,
                     epochs=args.train.epochs, 
                     optimizer=args.train.optimizer, 
-                    criterion=criterion,
+                    criterion=args.train.loss_method,
                     lr=args.train.learning_rate, 
                     lr_scheduler=args.train.learning_rate_scheduler,
                     model_state=results_name + "model_" + args.date, 
@@ -292,7 +281,7 @@ def main():
                 tvt_trainer.evaluate()
                 tvt_trainer.close_trainer()
 
-            elif args.pytorch_or_huggingface == "huggingface":
+            elif args.compatibility_method == "huggingface":
                 training_args = TrainingArguments(
                     output_dir="./output",
                     per_device_train_batch_size=args.train.batch_size,
@@ -317,7 +306,7 @@ def main():
                 
         elif args.train_or_results == "results":
             print("Training with train_valid_test split - results under construction...")
-            if args.pytorch_or_huggingface == "pytorch":
+            if args.compatibility_method == "pytorch":
                 wandb_run = wandb.init(project="dam-energy-market", config={
                     "architecture": args.model_name,
                     "dataset": args.dataset.ds_name,
@@ -326,7 +315,7 @@ def main():
                     "optimizer": args.train.optimizer,
                     "learning_rate": args.train.learning_rate,
                     "lr_scheduler": args.train.learning_rate_scheduler,
-                    "criterion": criterion
+                    "criterion": args.train.loss_method
                 })
                 tvt_trainer = TrainValidsTestTimeSeriesForecasting(
                     wandb_run=wandb_run,
@@ -336,7 +325,7 @@ def main():
                     test_loader=test_loader_pt,
                     epochs=args.train.epochs, 
                     optimizer=args.train.optimizer, 
-                    criterion=criterion,
+                    criterion=args.train.loss_method,
                     lr=args.train.learning_rate, 
                     lr_scheduler=args.train.learning_rate_scheduler,
                     model_state=results_name + "model_" + args.date, 
@@ -358,25 +347,25 @@ def main():
                 tvt_trainer.evaluate()
                 tvt_trainer.close_trainer()
 
-            elif args.pytorch_or_huggingface == "huggingface":
+            elif args.compatibility_method == "huggingface":
                 print("Hugging Face results generation under construction...")
                 # last_input = normalized_series[-x_len:].reshape(1, -1)
 
                 # outputs = model.generate(torch.tensor(last_input, dtype=torch.float32))
                 # forecast = scaler.inverse_transform(outputs.detach().numpy())
 
-            elif args.pytorch_or_huggingface == "timesfm_hc":
+            elif args.compatibility_method == "timesfm_hc":
                 print("TimesFM results generation under construction...")
             else:
                 print("Wrong choice for the pytorch or huggingface option! Options are : pytorch, huggingface")
                 sys.exit()
 
         elif args.train_or_results == "load_n_show":
-            if args.pytorch_or_huggingface == "pytorch":
+            if args.compatibility_method == "pytorch":
                 results_generator = ResultsOnTheFlyTSForecasting(
                     model=model,
                     test_loader=test_loader_pt,
-                    criterion=nn.MSELoss(),
+                    criterion=args.train.loss_method,
                     model_state=results_name + "model_" + args.date, 
                     csv_results_filename=results_name + args.date,
                     device=device,
@@ -387,7 +376,7 @@ def main():
                 #results_generator.evaluate_model()
                 results_generator.plot_representative_predictions()
 
-            elif args.pytorch_or_huggingface == "huggingface":
+            elif args.compatibility_method == "huggingface":
                 print("Loading model and showing results under construction...")
             else:
                 print("Wrong choice for the pytorch or huggingface option! Options are : pytorch, huggingface")

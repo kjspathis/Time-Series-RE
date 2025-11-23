@@ -3,42 +3,64 @@ import numpy as np
 import matplotlib.pyplot as plt
 import os
 from sklearn.metrics import confusion_matrix
+import sys
 import torch
+import torch.distributed as dist
 import torch.nn as nn
+from torch.nn import functional as F
+import torch.nn.parallel
+from torch.utils.data import Dataset, DataLoader
 from tqdm import tqdm
 from typing import Tuple, List
-from torch.utils.data import Dataset, DataLoader
-import torch.nn.parallel
-import torch.distributed as dist
 import wandb
-from torch.nn import functional as F
-import sys
 
 
 class TrainValidsTestTimeSeriesForecasting:
     def __init__(
             self, 
-            wandb_run,
-            model, 
-            train_loader, 
-            valid_loader,
-            test_loader,
-            epochs, 
-            optimizer, 
-            criterion,
-            lr, 
-            lr_scheduler,
-            model_state, 
-            csv_results_filename,
-            checkpoint, 
-            pretrained_or_simple,
-            device,
-            early_stopping,
-            in_media_train=False,
-            pretrained_model_path=None,
-            production_or_development="production"
-        ):
+            wandb_run: wandb.sdk.wandb_run.Run,
+            model: nn.Module, 
+            train_loader: DataLoader, 
+            valid_loader: DataLoader,
+            test_loader: DataLoader,
+            epochs: int, 
+            optimizer: str, 
+            criterion: nn.Module,
+            lr: float, 
+            lr_scheduler: str,
+            model_state: str, 
+            csv_results_filename: str,
+            checkpoint: int, 
+            pretrained_or_simple: str,
+            device: torch.device,
+            early_stopping: int,
+            in_media_train: bool = False,
+            pretrained_model_path: str = None,
+            production_or_development: str = "production"
+        ) -> None:
+        """ Training method for time series forecasting models.
 
+        Args:
+            wandb_run (wandb.sdk.wandb_run.Run): The wandB run object for logging.
+            model (nn.Module): The model to be trained.
+            train_loader (DataLoader): The training data loader.
+            valid_loader (DataLoader): The validation data loader.
+            test_loader (DataLoader): The test data loader.
+            epochs (int): Number of training epochs.
+            optimizer (str): The optimizer of the model (e.g., 'SGD', 'Adam').
+            criterion (nn.Module): The loss function (e.g., nn.MSELoss(), nn.L1Loss()).
+            lr (float): Learning rate.
+            lr_scheduler (str): The learning rate scheduler (e.g., 'ReduceLROnPlateau', 'StepLR', 'MultiStepLR').
+            model_state (str): The name of the model state file to save.
+            csv_results_filename (str): The name of the CSV file to save training results.
+            checkpoint (int): The interval for logging training progress.
+            pretrained_or_simple (str): Whether the model is 'pretrained' or 'simple'.
+            device (torch.device): The device to run the training on (CPU or GPU).
+            early_stopping (int): Number of epochs with no improvement after which training will be stopped.
+            in_media_train (bool, optional): Whether to load a pretrained model. Defaults to False.
+            pretrained_model_path (str, optional): Path to the pretrained model. Required if in_media_train is True. Defaults to None.
+            production_or_development (str, optional): Mode of operation, either 'production' or 'development'. Defaults to "production".
+        """
         self.wandb_run = wandb_run
 
         # Get total training, validation and test steps
@@ -57,9 +79,6 @@ class TrainValidsTestTimeSeriesForecasting:
         # Declare epochs
         self.epochs = epochs
         self.current_epoch = 0
-
-        # Declare loss function
-        self.criterion = criterion
 
         # Declare pretrained or simple choser variable
         self.pretrained_or_simple = pretrained_or_simple
@@ -99,6 +118,16 @@ class TrainValidsTestTimeSeriesForecasting:
             self.optimizer = torch.optim.Adam(self.model.parameters(), lr=lr, weight_decay=5e-4)                                    # for Adam
         else:
             print("Wrong optimizer")
+            sys.exit()
+        
+        # Declare loss function
+        if criterion == "MSE":
+            self.criterion = nn.MSELoss()
+        elif criterion == "MAE":
+            self.criterion = nn.L1Loss()
+        else:
+            print("Wrong choice for the loss method! Options are : MSE, MAE")
+            sys.exit()
 
         ## Declare LR scheduler
         self.lr_scheduler = lr_scheduler
@@ -199,7 +228,12 @@ class TrainValidsTestTimeSeriesForecasting:
     def get_stop_training(self):
         return self.stop_the_training 
     
-    def train_one_epoch(self, epoch): 
+    def train_one_epoch(self, epoch: int) -> None:
+        """ Train the model for one epoch.
+
+        Args:
+            epoch (int): Current epoch number.
+        """
         self.current_epoch = epoch       
         print("*"*100)
         print("*****"," "*31,"Train Loop Epoch [{}/{}]".format(self.current_epoch + 1, self.epochs)," "*31,"*****")
@@ -278,7 +312,12 @@ class TrainValidsTestTimeSeriesForecasting:
             
         return None
     
-    def validate(self, epoch):
+    def validate(self, epoch: int) -> None:
+        """ Validate the model.
+
+        Args:
+            epoch (int): Current epoch number.
+        """
         self.val_counter = epoch
         self.model.eval()
          
@@ -341,7 +380,7 @@ class TrainValidsTestTimeSeriesForecasting:
         return None 
     
     def evaluate(self):
-
+        """ Evaluate the model on the test set. """
         self.model.eval()
         
         eval_batch_losses = []
@@ -381,10 +420,12 @@ class TrainValidsTestTimeSeriesForecasting:
         return None 
 
     def close_trainer(self):
+        """ Clean up resources and finish the wandb run. """
         self.wandb_run.finish()
         return None
     
     def save_the_model(self):
+        """ Save the model state to a file and log the save event. """
         torch.save(self.model.state_dict(), self.total_model_state)
         self.model_saves_count += 1
         model_saves = [self.val_counter, self.model_saves_count]
@@ -395,7 +436,11 @@ class TrainValidsTestTimeSeriesForecasting:
         return None
     
     def get_train_valid_loss_curve(self, train_or_valid: str) -> None:
-        """ Plot the training or validation loss """
+        """ Generate and save the training or validation loss curve.
+
+        Args:
+            train_or_valid (str): Specify whether to plot 'train' or 'valid' loss curve.
+        """
         if train_or_valid == "train":
             epochs = list(range(1, len(self.train_losses) + 1))
             plt.figure(figsize=(8, 6))

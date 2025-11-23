@@ -4,7 +4,6 @@ import torch
 from torch.utils.data import Dataset
 from nyisotoolkit import NYISOData, NYISOStat, NYISOVis
 
-
 class NYISODataset(Dataset):
     """
     A PyTorch Dataset for time series forecasting with configurable stride.
@@ -22,7 +21,7 @@ class NYISODataset(Dataset):
         input_seq_len: int = 24,
         output_seq_len: int = 24,
         stride: int = 24,
-        transform=None
+        transform: bool = None
     ):
         self.data_path = data_path
         self.input_seq_len = input_seq_len
@@ -61,7 +60,7 @@ class NYISODataset(Dataset):
             return 0
         return total // self.stride + 1
 
-    def __getitem__(self, idx):
+    def __getitem__(self, idx: int) -> dict:
         """
         Returns a single sample of input/output sequences.
 
@@ -117,4 +116,12 @@ if __name__ == "__main__":
         i += 1
         if i == 3:
             break
+        
+#     try:
+#     from nyisotoolkit import NYISOData, NYISOStat, NYISOVis
+#     from dataloaders.load_nyiso import NYISODataset
+# except ImportError:
+#     NYISOData = None
+#     NYISOStat = None
+#     NYISOVis = None
     

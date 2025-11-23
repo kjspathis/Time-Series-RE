@@ -1,41 +1,25 @@
 1. Create the docker image 
 
-# Make script executable
-chmod +x build.sh
-
-# Run the build script
-./build.sh
+    docker build -t timeseries_dimg .
 
 2. Run the docker container 
 
-# Run the container in detached mode
-docker run -d --name timeseries_dcont -p 8080:80 timeseries
+    docker run -d \
+    --name timeseries_dcont \
+    -p 8888:8888 \
+    -v /home/aidev1/timeseries_forecasting:/timeseries_forecasting \
+    timeseries_dimg
 
 3. Connect to the container
+    
+    docker exec -it timeseries_dcont /bin/bash
 
-docker exec -it timeseries_dcont /bin/bash
+4. Run a demo
+    python main.py utils/config_ts.yaml 
 
-docker run -d \
-  --name timeseries_dcont \
-  -p 8888:8888 \
-  --mount type=bind,source=/home/kjspa/NTUA/vs_workspace/Time-Series-RE,target=/Time-Series-RE \
-  timeseries
 
 docker run -d \
-  --name timeseries_dcont \
-  -p 8888:8888 \
-  -v /home/kjspa/NTUA/vs_workspace/Time-Series-RE:/Time-Series-RE \
-  timeseries
-
-docker run -d \
-  --name times_dcont \
-  -p 8888:8888 \
-  -v /home/kjspa/NTUA/vs_workspace/Time-Series-RE:/Time-Series-RE \
-  times
-
-docker run -d \
-  --name timeseries_dcont \
-  -p 8888:8888 \
-  --mount type=bind,source=/home/kjspa/NTUA/vs_workspace/Time-Series-RE,target=/Time-Series-RE \
-  -v "$(pwd)":/app \
-  timeseries
+    --name timeseries_dcont \
+    -p 8889:8889 \
+    -v /Users/kspathis/Documents/vs_code_space/R-E/Time-Series-RE:/timeseries_forecasting \
+    timeseries_dimg

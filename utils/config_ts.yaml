@@ -81,4 +81,4 @@ train:
 
 train_or_results: "train"
 production_or_development: "production"
-pytorch_or_huggingface: "pytorch"
+compatibility_method: "pytorch" # "pytorch", "huggingface", "nparrays"

@@ -18,3 +18,5 @@ notebook
 ipywidgets
 scipy
 tqdm
+timesfm[pax]
+jax

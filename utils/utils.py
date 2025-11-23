@@ -5,7 +5,12 @@ from torch.utils.data import Dataset
 from typing import List
 
 
-def get_the_dataset_statistics(dataset: Dataset, dataset_name: str = "", ages_groups: List[str] = ['0-11','12-16', '17-20', '21-'], plot_distribution: str = True) -> None:
+def get_the_dataset_statistics(
+        dataset: Dataset, 
+        dataset_name: str = "", 
+        ages_groups: List[str] = ['0-11','12-16', '17-20', '21-'], 
+        plot_distribution: str = True
+    ) -> None:
     """ Get the statistical information of the dataset. 
 
     Args:
@@ -42,7 +47,11 @@ def get_the_dataset_statistics(dataset: Dataset, dataset_name: str = "", ages_gr
         plt.show()
     return None
 
-def save_confusion_matrix(confusion_mat, class_names, output_path):
+def save_confusion_matrix(
+        confusion_mat: np.ndarray, 
+        class_names: List[str], 
+        output_path: str
+    ) -> None:
     plt.figure(figsize=(20, 20))
     plt.imshow(confusion_mat, interpolation='nearest', cmap=plt.cm.Blues)
     plt.title('Confusion Matrix')
