@@ -18,16 +18,12 @@ import wandb
 class TrainValidsTestTimeSeriesForecasting:
     def __init__(
             self, 
-            wandb_run: wandb.sdk.wandb_run.Run,
+            args, 
             model: nn.Module, 
             train_loader: DataLoader, 
             valid_loader: DataLoader,
             test_loader: DataLoader,
-            epochs: int, 
-            optimizer: str, 
             criterion: nn.Module,
-            lr: float, 
-            lr_scheduler: str,
             model_state: str, 
             csv_results_filename: str,
             checkpoint: int, 
@@ -36,7 +32,6 @@ class TrainValidsTestTimeSeriesForecasting:
             early_stopping: int,
             in_media_train: bool = False,
             pretrained_model_path: str = None,
-            production_or_development: str = "production"
         ) -> None:
         """ Training method for time series forecasting models.
 
@@ -61,7 +56,8 @@ class TrainValidsTestTimeSeriesForecasting:
             pretrained_model_path (str, optional): Path to the pretrained model. Required if in_media_train is True. Defaults to None.
             production_or_development (str, optional): Mode of operation, either 'production' or 'development'. Defaults to "production".
         """
-        self.wandb_run = wandb_run
+        self.args = args
+        # self.wandb_run = wandb_run
 
         # Get total training, validation and test steps
         self.total_train_steps = len(train_loader)
@@ -77,7 +73,7 @@ class TrainValidsTestTimeSeriesForecasting:
         #print("The test loaders are ", self.test_loaders)
         
         # Declare epochs
-        self.epochs = epochs
+        self.epochs = args.train.epochs
         self.current_epoch = 0
 
         # Declare pretrained or simple choser variable
@@ -90,15 +86,7 @@ class TrainValidsTestTimeSeriesForecasting:
         self.device = device
 
         # Choose the production or development mode
-        self.production_or_development = production_or_development
-        
-        # Choose if this model is pretrained or not
-        if in_media_train == "False":
-            in_media_train = False
-        elif in_media_train == "True":
-            in_media_train = True
-        else:
-            raise Exception("in_media_train must be either True or False")
+        self.production_or_development = args.production_or_development
         
         # Pass model to device
         if in_media_train:
@@ -110,12 +98,12 @@ class TrainValidsTestTimeSeriesForecasting:
             self.model = model.to(device)
 
         ## Declare optimizer
-        self.lr = lr
-        if (optimizer == 'SGD'): 
+        self.lr = args.train.learning_rate
+        if (args.train.optimizer == 'SGD'): 
             # 5e-4
             self.optimizer = torch.optim.SGD(self.model.parameters(), lr=self.lr, momentum=0.9, weight_decay=1e-3)                  # for SGD
-        elif (optimizer == 'Adam'): 
-            self.optimizer = torch.optim.Adam(self.model.parameters(), lr=lr, weight_decay=5e-4)                                    # for Adam
+        elif (args.train.optimizer == 'Adam'): 
+            self.optimizer = torch.optim.Adam(self.model.parameters(), lr=self.lr, weight_decay=5e-4)                                    # for Adam
         else:
             print("Wrong optimizer")
             sys.exit()
@@ -130,36 +118,36 @@ class TrainValidsTestTimeSeriesForecasting:
             sys.exit()
 
         ## Declare LR scheduler
-        self.lr_scheduler = lr_scheduler
-        if lr_scheduler == "ReduceLROnPlateau":
+        self.lr_scheduler = args.train.lr_scheduler
+        if self.lr_scheduler == "ReduceLROnPlateau":
             self.scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer=self.optimizer, mode='min', factor=0.1, patience=4)
-        elif lr_scheduler == "StepLR":
+        elif self.lr_scheduler == "StepLR":
             self.scheduler = torch.optim.lr_scheduler.StepLR(optimizer=self.optimizer, step_size=7, gamma=0.1)  
-        elif lr_scheduler == "MultiStepLR":
+        elif self.lr_scheduler == "MultiStepLR":
             self.scheduler = torch.optim.lr_scheduler.MultiStepLR(optimizer=self.optimizer, milestones=[7,15], gamma=0.1) 
         else:
             print("No Scheduler declared")
         
         self.model_name = model_state
-        #self.total_model_state = "/Time-Series-RE/logs/trained_models/" + model_state + ".pth"
-        self.total_model_state = "/home/kjspa/NTUA/vs_workspace/Time-Series-RE/logs/trained_models/" + model_state + ".pth"   
+        # self.model_name = args.model_arch.model_name
+        
+        os.makedirs(args.train.logs_path, exist_ok=True)
+        os.makedirs(os.path.join(args.train.logs_path, "trained_models"), exist_ok=True)
+        os.makedirs(os.path.join(args.train.logs_path, "training_stats"), exist_ok=True)
+
+        self.total_model_state = os.path.join(args.train.logs_path, "trained_models", model_state + ".pth")
         print("The model will be saved in ", self.total_model_state)
         
         self.csv_results_filename = csv_results_filename
-        #self.dir_to_save = "/Time-Series-RE/logs/training_stats/" + csv_results_filename + "/"
-        self.dir_to_save = "/home/kjspa/NTUA/vs_workspace/Time-Series-RE/logs/training_stats/" + csv_results_filename + "/"
-
+        self.dir_to_save = os.path.join(args.train.logs_path, "training_stats", csv_results_filename + "/")
+        
         os.makedirs(self.dir_to_save, exist_ok=True)
         if not in_media_train:
-            # Initialize the csv files to save the training and validation stats
-            # self.train_file_path = "/training_stats/" + csv_results_filename + '_train.csv'
             self.train_file_path = self.dir_to_save + csv_results_filename + '_train.csv'
             train_header = ['Epoch', 'Loss']
             with open(self.train_file_path, 'w', newline='') as csv_train:
                 train_writer = csv.writer(csv_train)
                 train_writer.writerow(train_header) 
-            
-            # self.valid_file_path = "/training_stats/" + csv_results_filename + '_validation.csv'
             self.valid_file_path = self.dir_to_save + csv_results_filename + '_validation.csv'
             valid_header = ['Model', 'Epoch', 'Loss']
             with open(self.valid_file_path, 'w', newline='') as csv_valid:
@@ -180,11 +168,6 @@ class TrainValidsTestTimeSeriesForecasting:
                 model_saves_writer.writerow(model_saves)
         
         else:
-            # self.train_file_path = "/training_stats/" + csv_results_filename + '_train.csv'
-            # self.valid_file_path = "/training_stats/" + csv_results_filename + '_validation.csv'
-            # # self.eval_file_path = "/training_stats/" + csv_results_filename + self.choose_eval_sets + '_evaluation.csv'
-            # self.track_model_saves = "/training_stats/" + csv_results_filename + '_model_saves.csv'
-            
             self.train_file_path = self.dir_to_save + csv_results_filename + '_train.csv'
             self.valid_file_path = self.dir_to_save + csv_results_filename + '_validation.csv'
             self.eval_file_path = self.dir_to_save + csv_results_filename + '_evaluation.csv'
@@ -194,9 +177,7 @@ class TrainValidsTestTimeSeriesForecasting:
             try:
                 with open(self.track_model_saves, 'r') as csv_model_saves:
                     model_saves_reader = csv.reader(csv_model_saves)
-                    # Skip the header row
                     next(model_saves_reader)
-                    # Iterate through the rows to find the last one
                     for row in model_saves_reader:
                         last_iteration = int(row[0])  # Assuming "Iteration" is the first column
             except FileNotFoundError:
@@ -204,7 +185,6 @@ class TrainValidsTestTimeSeriesForecasting:
             except Exception as e:
                 print(f"An error occurred: {e}")
 
-            # Print or use the last iteration value
             if last_iteration is not None:
                 self.model_saves_count = last_iteration
                 print(f"Last iteration: {last_iteration}")
@@ -223,7 +203,8 @@ class TrainValidsTestTimeSeriesForecasting:
         self.early_stopping, self.early_stopping_counter = early_stopping, 0 
         self.stop_the_training = False
 
-        self.wandb_run.watch(self.model) 
+        # if args.train.wandb.use:
+        #     self.wandb_run.watch(self.model) 
 
     def get_stop_training(self):
         return self.stop_the_training 
@@ -243,34 +224,14 @@ class TrainValidsTestTimeSeriesForecasting:
 
         train_batch_losses_helper = []
         for idx, batch in enumerate(self.train_loader):
-            # inputs, targets = batch["inputs"], batch["inputs"]
             inputs, targets = batch
-            #print("Shape of inputs:", inputs.shape, "Shape of targets:", targets.shape)
-            
             inputs = inputs.to(self.device)
             targets = targets.to(self.device)
+            
             # zero the parameter gradients
             self.optimizer.zero_grad()
             # forward -> predictions
             predictions = self.model(inputs)
-            
-            # print("Shape of predictions:", predictions.shape, "Shape of targets:", targets.shape)
-            # print("Type of predictions:", type(predictions), "Type of targets:", type(targets))
-            # print("predictions:", predictions, "targets:", targets)
-            
-            #print("Criterion is:", self.criterion)
-            # print(
-            #     f"predictions → min {predictions.min().item():.3e}, "
-            #     f"max {predictions.max().item():.3e}, "
-            #     f"has_nan {torch.isnan(predictions).any().item()}, "
-            #     f"has_inf {torch.isinf(predictions).any().item()}"
-            # )
-            # print(
-            #     f"targets     → min {targets.min().item():.3e}, "
-            #     f"max {targets.max().item():.3e}, "
-            #     f"has_nan {torch.isnan(targets).any().item()}, "
-            #     f"has_inf {torch.isinf(targets).any().item()}"
-            # )
             
             # find the loss
             train_loss = self.criterion(predictions, targets)
@@ -301,12 +262,13 @@ class TrainValidsTestTimeSeriesForecasting:
             train_writer = csv.writer(csv_train)
             train_writer.writerow(train_results_row)
 
-        wandb.log({
-            "train_epoch": self.current_epoch,
-            "train_loss": self.train_losses[self.current_epoch-1]
-        })
+        if self.args.train.wandb.use:
+            wandb.log({
+                "train_epoch": self.current_epoch,
+                "train_loss": self.train_losses[self.current_epoch-1]
+            })
 
-        self.save_the_model()
+        # self.save_the_model()
         if self.lr_scheduler == "StepLR" or self.lr_scheduler == "MultiStepLR":
             self.scheduler.step()
             
@@ -326,7 +288,6 @@ class TrainValidsTestTimeSeriesForecasting:
             for idx, batch in enumerate(tqdm(self.valid_loader, desc="Validation")):
                 # inputs, targets = batch["inputs"], batch["inputs"]
                 inputs, targets = batch
-
                 inputs = inputs.to(self.device)
                 targets = targets.to(self.device)
                 
@@ -364,18 +325,19 @@ class TrainValidsTestTimeSeriesForecasting:
                 print("$"*100)
                 self.stop_the_training = True
 
-        # if self.lr_scheduler == "ReduceLROnPlateau":
-        #     scheduler.step(val_losses[epoch])
+        # # if self.lr_scheduler == "ReduceLROnPlateau":
+        # #     scheduler.step(val_losses[epoch])
 
-        if self.lr_scheduler == "StepLR" or self.lr_scheduler == "MultiStepLR":
-            self.scheduler.step()
+        # if self.lr_scheduler == "StepLR" or self.lr_scheduler == "MultiStepLR":
+        #     self.scheduler.step()
 
         #self.val_counter += 1
 
-        wandb.log({
-            "valid_epoch": self.val_counter,
-            "validation_loss": self.val_losses[self.val_counter]
-        })
+        if self.args.train.wandb.use:
+            wandb.log({
+                "valid_epoch": self.val_counter,
+                "validation_loss": self.val_losses[self.val_counter]
+            })
 
         return None 
     
@@ -419,9 +381,30 @@ class TrainValidsTestTimeSeriesForecasting:
         
         return None 
 
+    def init_wandb(self):
+        """ Initialize wandb logging. """
+        if self.args.train.wandb.use:
+            self.wandb_run = wandb.init(
+                project=self.args.train.wandb.project_name,
+                name=self.args.train.wandb.run_name,
+                config={
+                    "architecture": self.args.model_arch.model_name,
+                    # "dataset": self.args.dataset.ds_name,
+                    # "batch_size": args.train.batch_size,
+                    # "epochs": args.train.epochs,
+                    # "optimizer": args.train.optimizer,
+                    # "learning_rate": args.train.learning_rate,
+                    # "lr_scheduler": args.train.learning_rate_scheduler,
+                    # "criterion": args.train.loss_method
+                }
+            )
+            self.wandb_run.watch(self.model) 
+        return None
+    
     def close_trainer(self):
         """ Clean up resources and finish the wandb run. """
-        self.wandb_run.finish()
+        if self.args.train.wandb.use:
+            self.wandb_run.finish()
         return None
     
     def save_the_model(self):
@@ -452,7 +435,8 @@ class TrainValidsTestTimeSeriesForecasting:
             fig_filename = self.dir_to_save + self.csv_results_filename +'_training_loss_curve.png'
             plt.savefig(fig_filename)
             
-            self.wandb_run.log({"training_loss_curve": wandb.Image(fig_filename)})
+            if self.args.train.wandb.use:
+                self.wandb_run.log({"training_loss_curve": wandb.Image(fig_filename)})
             
             plt.close()
 
@@ -467,7 +451,8 @@ class TrainValidsTestTimeSeriesForecasting:
             fig_filename = self.dir_to_save + self.csv_results_filename +'_validation_loss_curve.png'
             plt.savefig(fig_filename)
             
-            self.wandb_run.log({"validation_loss_curve": wandb.Image(fig_filename)})
+            if self.args.train.wandb.use:
+                self.wandb_run.log({"validation_loss_curve": wandb.Image(fig_filename)})
             
             plt.close()
 

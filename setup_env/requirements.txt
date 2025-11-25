@@ -6,6 +6,7 @@ pandas
 openpyxl
 accelerate
 torch
+torchinfo
 numpy
 matplotlib
 seaborn
@@ -20,3 +21,4 @@ scipy
 tqdm
 timesfm[pax]
 jax
+omegaconf

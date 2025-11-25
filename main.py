@@ -16,22 +16,22 @@ import wandb
 # from transformers import Trainer, TrainingArguments
 # from transformers import AutoModelForTimeSeriesForecasting, TimeSeriesTransformerConfig
 
-#_____________________________________________ Datasets Libraries Load ______________________________________________________________#
+# ------------ Datasets Libraries Load ------------ #
 #from dataloaders.load_utsd import UTSDataset # ModuleNotFoundError: No module named 'datasets'
 # from dataloaders.load_nyiso import NYISODataset
 from dataloaders.load_dam_price_data import TimeSeriesDatasetPT, TimeSeriesDatasetHF
+from dataloaders.timeseries_dataloader import process_and_split_data
 
-#_____________________________________________ Models Libraries Load ______________________________________________________________#
-from models.lstm import LSTM
+# ------------ Models Libraries Load ------------ #
+from models.lstm import LSTMModel
 #from transformers import AutoModelForCausalLM
 from models.epf_transformer import BaseDailyElectricTransformer
 
-#_____________________________________________ Training Libraries Load ______________________________________________________________#
+# ------------ Training Libraries Load ------------ #
 from trainers.train_ts import TrainValidsTestTimeSeriesForecasting
 from trainers.results_onthefly import ResultsOnTheFlyTSForecasting
 
-#_____________________________________________ Utils Libraries Load ______________________________________________________________#
-from utils.configs_timeseries import get_timeseries_args
+# ------------ Utils Libraries Load ------------ #
 from utils.load_config_ts import load_timeseries_args
 
 
@@ -64,8 +64,7 @@ def main():
         model = timesfm.TimesFm(
             hparams=timesfm.TimesFmHparams(
                 backend=device,          
-                horizon_len=args.model_arch.timesfm.output_size,      
-                # context_len is auto-chosen, but since Xs are length 24, the model will see exactly 24
+                horizon_len=args.model_arch.timesfm.output_size
             ),
             checkpoint=timesfm.TimesFmCheckpoint(
                 huggingface_repo_id="google/timesfm-1.0-200m-pytorch"
@@ -95,15 +94,13 @@ def main():
         print("Using Transformer model for time series forecasting")
     
     elif args.model_arch.model_name == "lstm":
-        # Define the LSTM model here
-        # model = LSTMModel(input_size, hidden_size, num_layers, output_size)
-        model = LSTM(
+        model = LSTMModel(
             input_size=args.model_arch.lstm.input_size, 
-            output_size=args.model_arch.lstm.output_size, 
             hidden_size=args.model_arch.lstm.hidden_size, 
-            num_layers=args.model_arch.lstm.num_layers
+            num_layers=args.model_arch.lstm.num_layers,
+            output_size=args.model_arch.lstm.output_size, 
+            dropout=args.model_arch.lstm.dropout
         )
-
     else:
         print("Wrong choice for the model name! Options are : timesfm, informer, transformer")
         sys.exit()
@@ -113,40 +110,33 @@ def main():
     ###################################################################################################################
     if args.dataset.ds_name == "Rener": 
         if args.compatibility_method == "pytorch":
-            pt_dataset = TimeSeriesDatasetPT(
-                data_filename=args.dataset.path_to_datasets+'samples/Rener/All_Markets_merged.xlsx',
-                x_len=24,
-                y_len=24
+            
+            train_ds_pt, valid_ds_pt, test_ds_pt, fitted_scaler = process_and_split_data(
+                data_filename=os.path.join(args.dataset.path_to_datasets, 'forecasts_new.xlsx'),
+                x_feats_cols=args.dataset.x_feats_cols,
+                y_feats_cols=args.dataset.y_feats_cols, 
+                x_len=args.dataset.x_len, 
+                y_len=args.dataset.y_len, 
+                transform_type=args.dataset.transform_type, 
+                train_ratio=args.dataset.train_ratio, 
+                valid_ratio=args.dataset.valid_ratio
             )
 
-            # Compute split sizes
-            n_pt_dataset = len(pt_dataset)
-            n_train_pt = int(n_pt_dataset * 0.7)
-            n_valid_pt = int(n_pt_dataset * 0.2)
-            n_test = n_pt_dataset - n_train_pt - n_valid_pt
-
-            # Define index ranges
-            train_idx_pt = list(range(0, n_train_pt))
-            valid_idx_pt = list(range(n_train_pt, n_train_pt + n_valid_pt))
-            test_idx_pt  = list(range(n_train_pt + n_valid_pt, n_pt_dataset))
-
-            # Create subset datasets
-            train_ds_pt = Subset(pt_dataset, train_idx_pt)
-            valid_ds_pt = Subset(pt_dataset, valid_idx_pt)
-            test_ds_pt  = Subset(pt_dataset, test_idx_pt)
-
-            # Create data loaders
-            train_loader_pt = DataLoader(train_ds_pt, batch_size=args.train.batch_size, shuffle=False)
+            # 2. Create the data loaders
+            train_loader_pt = DataLoader(train_ds_pt, batch_size=args.train.batch_size, shuffle=True)
             valid_loader_pt = DataLoader(valid_ds_pt, batch_size=args.train.batch_size, shuffle=False)
             test_loader_pt  = DataLoader(test_ds_pt, batch_size=args.train.batch_size, shuffle=False)
+
+            print(f"Train Dataset Samples: {len(train_ds_pt)}")
+            print(f"Validation Dataset Samples: {len(valid_ds_pt)}")
+            print(f"Test Dataset Samples: {len(test_ds_pt)}")
+
+            # check one batch
+            for X_batch, Y_batch in train_loader_pt:
+                print(f"X batch shape: {X_batch.shape}")
+                print(f"Y batch shape: {Y_batch.shape}")
+                break
             
-            # Print dataset sizes
-            print(f"Train samples: {len(train_ds_pt)}, Validation samples: {len(valid_ds_pt)}, Test samples: {len(test_ds_pt)}")
-            # Check the first batch
-            # for pt_x, pt_y in train_loader_pt:
-            #     print(f"Input shape: {pt_x.shape}, Target shape: {pt_y.shape}")
-            #     print(f"Input sample: {pt_x[0]}, Target sample: {pt_y[0]}")
-            #     break
 
         elif args.compatibility_method == "huggingface":
             hf_dataset_obj = TimeSeriesDatasetHF(
@@ -241,27 +231,13 @@ def main():
     elif args.dataset.split == "train_valid_test":
         if args.train_or_results == "train":
             if args.compatibility_method == "pytorch":
-                wandb_run = wandb.init(project="dam-energy-market", config={
-                    "architecture": args.model_name,
-                    "dataset": args.dataset.ds_name,
-                    "batch_size": args.train.batch_size,
-                    "epochs": args.train.epochs,
-                    "optimizer": args.train.optimizer,
-                    "learning_rate": args.train.learning_rate,
-                    "lr_scheduler": args.train.learning_rate_scheduler,
-                    "criterion": args.train.loss_method
-                })
                 tvt_trainer = TrainValidsTestTimeSeriesForecasting(
-                    wandb_run=wandb_run,
+                    args=args, 
                     model=model, 
                     train_loader=train_loader_pt, 
                     valid_loader=valid_loader_pt,
                     test_loader=test_loader_pt,
-                    epochs=args.train.epochs, 
-                    optimizer=args.train.optimizer, 
                     criterion=args.train.loss_method,
-                    lr=args.train.learning_rate, 
-                    lr_scheduler=args.train.learning_rate_scheduler,
                     model_state=results_name + "model_" + args.date, 
                     csv_results_filename=results_name + args.date,
                     checkpoint=args.train.checkpoint, 
@@ -269,9 +245,11 @@ def main():
                     device=device,
                     early_stopping=args.train.early_stopping,
                     in_media_train=args.train.in_media_train,
-                    pretrained_model_path=None, 
-                    production_or_development=args.production_or_development
+                    pretrained_model_path=None
                 )
+                if args.train.wandb.use:
+                    os.environ['WANDB_API_KEY'] = args.train.wandb.token
+                    tvt_trainer.init_wandb()
 
                 for i in range(0, args.train.epochs):
                     if tvt_trainer.get_stop_training() == False:
