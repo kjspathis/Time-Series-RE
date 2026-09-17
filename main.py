@@ -35,6 +35,20 @@ from trainers.results_onthefly import ResultsOnTheFlyTSForecasting
 from utils.load_config_ts import load_timeseries_args
 
 
+def resolve_data_path(data_root: str, data_filename: str) -> str:
+    data_root = os.path.expanduser(data_root)
+    if not os.path.isabs(data_root):
+        data_root = os.path.abspath(data_root)
+
+    candidate = os.path.join(data_root, data_filename)
+    if os.path.exists(candidate):
+        return candidate
+
+    repo_root = os.path.dirname(os.path.abspath(__file__))
+    fallback = os.path.join(repo_root, "assets", "datasets", data_filename)
+    return fallback
+
+
 def main():
     # args = get_timeseries_args()
     args = load_timeseries_args()
@@ -110,22 +124,50 @@ def main():
     ###################################################################################################################
     if args.dataset.ds_name == "Rener": 
         if args.compatibility_method == "pytorch":
-            
+            data_filename = getattr(args.dataset, "data_filename", "forecasts_new.xlsx")
+            data_path = resolve_data_path(args.dataset.path_to_datasets, data_filename)
+            step = getattr(args.dataset, "step", 24)
+            num_workers = getattr(args.train, "num_workers", 0)
+            pin_memory = is_cuda
+            persistent_workers = num_workers > 0
+
             train_ds_pt, valid_ds_pt, test_ds_pt, fitted_scaler = process_and_split_data(
-                data_filename=os.path.join(args.dataset.path_to_datasets, 'forecasts_new.xlsx'),
+                data_filename=data_path,
                 x_feats_cols=args.dataset.x_feats_cols,
                 y_feats_cols=args.dataset.y_feats_cols, 
                 x_len=args.dataset.x_len, 
                 y_len=args.dataset.y_len, 
                 transform_type=args.dataset.transform_type, 
                 train_ratio=args.dataset.train_ratio, 
-                valid_ratio=args.dataset.valid_ratio
+                valid_ratio=args.dataset.valid_ratio,
+                step=step,
             )
 
             # 2. Create the data loaders
-            train_loader_pt = DataLoader(train_ds_pt, batch_size=args.train.batch_size, shuffle=True)
-            valid_loader_pt = DataLoader(valid_ds_pt, batch_size=args.train.batch_size, shuffle=False)
-            test_loader_pt  = DataLoader(test_ds_pt, batch_size=args.train.batch_size, shuffle=False)
+            train_loader_pt = DataLoader(
+                train_ds_pt,
+                batch_size=args.train.batch_size,
+                shuffle=True,
+                num_workers=num_workers,
+                pin_memory=pin_memory,
+                persistent_workers=persistent_workers,
+            )
+            valid_loader_pt = DataLoader(
+                valid_ds_pt,
+                batch_size=args.train.batch_size,
+                shuffle=False,
+                num_workers=num_workers,
+                pin_memory=pin_memory,
+                persistent_workers=persistent_workers,
+            )
+            test_loader_pt  = DataLoader(
+                test_ds_pt,
+                batch_size=args.train.batch_size,
+                shuffle=False,
+                num_workers=num_workers,
+                pin_memory=pin_memory,
+                persistent_workers=persistent_workers,
+            )
 
             print(f"Train Dataset Samples: {len(train_ds_pt)}")
             print(f"Validation Dataset Samples: {len(valid_ds_pt)}")

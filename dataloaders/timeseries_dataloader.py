@@ -19,7 +19,8 @@ class TimeSeriesDatasetPT(PTDataset):
             series_data: np.ndarray, 
             x_len: int, 
             y_len: int,
-            target_feat_indices: list[int],
+            x_feat_indices: list[int],
+            y_feat_indices: list[int],
             step: int = 24, 
         ):
         # Ensure the series is 2D (samples, features) if it's not already
@@ -27,10 +28,14 @@ class TimeSeriesDatasetPT(PTDataset):
             series_data = series_data.reshape(-1, 1)
 
         # Create windows
-        x, y_full = self.create_windows(series_data, x_len, y_len, step=step)
-        
-        # Select only the target features for output
-        y = y_full[:, :, target_feat_indices]
+        x, y = self.create_windows(
+            series_data,
+            x_len,
+            y_len,
+            x_feat_indices=x_feat_indices,
+            y_feat_indices=y_feat_indices,
+            step=step,
+        )
         
         # print(f"Created samples with input shape {x.shape} and output shape {y.shape}.")
         
@@ -44,14 +49,16 @@ class TimeSeriesDatasetPT(PTDataset):
             data: np.ndarray, 
             x_len: int, 
             y_len: int, 
+            x_feat_indices: list[int],
+            y_feat_indices: list[int],
             step: int = 24, # Use the step provided in __init__
         ) -> tuple[np.ndarray, np.ndarray]:
         """ Create input-output windows from the time series data. """
         data_len = data.shape[0]
         x, y = [], []
         for i in range(0, data_len - x_len - y_len + 1, step):
-            x.append(data[i:i + x_len, :])
-            y.append(data[i + x_len:i + x_len + y_len, :])     
+            x.append(data[i:i + x_len, x_feat_indices])
+            y.append(data[i + x_len:i + x_len + y_len, y_feat_indices])     
         return np.array(x), np.array(y)
 
     def __len__(self) -> int:
@@ -76,7 +83,8 @@ def process_and_split_data(
         y_len: int, 
         transform_type: str, 
         train_ratio: float, 
-        valid_ratio: float
+        valid_ratio: float,
+        step: int = 24,
     ):
     """
     Handles file loading, data cleaning, scaling (fit only on train), 
@@ -139,14 +147,31 @@ def process_and_split_data(
     print(f"Features used for X (input): {x_feats_cols} (Indices in full array: {x_input_indices})")
     print(f"Features used for Y (target): {y_feats_cols} (Indices in full array: {y_target_indices})")
     
-    train_series_x = train_series_scaled[:, x_input_indices]
-    valid_series_x = valid_series_scaled[:, x_input_indices]
-    test_series_x = test_series_scaled[:, x_input_indices]
-
     ## 4. Create TimeSeriesDatasetPT instances
-    train_ds_pt = TimeSeriesDatasetPT(train_series_x, x_len, y_len, target_feat_indices=y_target_indices, step=24)
-    valid_ds_pt = TimeSeriesDatasetPT(valid_series_x, x_len, y_len, target_feat_indices=y_target_indices, step=24)
-    test_ds_pt  = TimeSeriesDatasetPT(test_series_x, x_len, y_len, target_feat_indices=y_target_indices, step=24)
+    train_ds_pt = TimeSeriesDatasetPT(
+        train_series_scaled,
+        x_len,
+        y_len,
+        x_feat_indices=x_input_indices,
+        y_feat_indices=y_target_indices,
+        step=step,
+    )
+    valid_ds_pt = TimeSeriesDatasetPT(
+        valid_series_scaled,
+        x_len,
+        y_len,
+        x_feat_indices=x_input_indices,
+        y_feat_indices=y_target_indices,
+        step=step,
+    )
+    test_ds_pt  = TimeSeriesDatasetPT(
+        test_series_scaled,
+        x_len,
+        y_len,
+        x_feat_indices=x_input_indices,
+        y_feat_indices=y_target_indices,
+        step=step,
+    )
 
     return train_ds_pt, valid_ds_pt, test_ds_pt, scaler 
     

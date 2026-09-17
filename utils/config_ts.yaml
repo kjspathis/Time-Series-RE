@@ -3,21 +3,14 @@ dataset:
   multiple_ts: false
   # path_to_datasets: "/Time-Series-RE/assets/datasets/" # /Users/kspathis/Documents/vs_code_space/R-E/Time-Series-RE/assets/datasets/
   path_to_datasets:  "/timeseries_forecasting/assets/datasets"
+  data_filename: "forecasts_new.xlsx"
   split: "train_valid_test"
-  # type: "dam"
-  # dam_price:
-  #   features: ["price"]
-  #   target: "price"
-  #   x_len: 24
-  #   y_len: 24
-  #   step: 24
-  #   transform: true
-  #   data_type: "dam_price"
   lookback: 24 # 1day : 24, 7days : 168, 14days : 336, 30days : 720
   x_feats_cols: ["DAM", "IDA1", "IDA2"]
   y_feats_cols: ["DAM"]
   x_len: 168 # 1day : 24, 7days : 168, 14days : 336, 30days : 720
   y_len: 24
+  step: 24
   transform_type: "minmax" # "minmax", "standard", "robust", "none"
   train_ratio: 0.7
   valid_ratio: 0.1
@@ -78,6 +71,7 @@ model_arch:
 
 train:
   batch_size: 128
+  num_workers: 0
   checkpoint: 20
   epochs: 1000
   early_stopping: 50

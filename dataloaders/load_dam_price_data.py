@@ -209,13 +209,11 @@ class TimeSeriesDatasetHF:
     
 if __name__ == "__main__":
     # Example usage
-    # file_path = "/Time-Series-RE/assets/datasets/samples/Rener/All_Markets_merged.xlsx"
-    # file_path = "/Users/kspathis/Documents/vs_code_space/R-E/Time-Series-RE/assets/datasets/All_Markets_merged.xlsx"
-    
-    cwd = os.getcwd()
-    parent_dir = os.path.dirname(cwd)
-    file_path = os.path.join(parent_dir, 'assets', 'datasets', 'forecasts_new.xlsx')
-    
+
+    from utils.load_config_ts import load_timeseries_args
+    args = load_timeseries_args()
+
+
     dataset = TimeSeriesDatasetPT(
         data_filename=file_path,
         x_feats_cols=['DAM', 'IDA1', 'IDA2'],
