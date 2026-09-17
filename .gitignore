@@ -1,2 +1,4 @@
 assets/datasets/
 wandb
+.DS_Store
+__pycache__/
