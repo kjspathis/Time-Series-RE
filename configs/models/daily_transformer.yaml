@@ -1,0 +1,22 @@
+model:
+  name: daily_transformer
+  params:
+    d_model: 64
+    num_heads: 4
+    num_layers: 2
+    dim_feedforward: 128
+    dropout: 0.1
+
+train:
+  epochs: 300
+  batch_size: 32
+  optimizer: adamw
+  learning_rate: 0.0005
+  weight_decay: 0.0001
+  loss: mae
+  feature_scaling: robust
+  target_scaling: asinh
+  scheduler:
+    name: plateau
+  early_stopping:
+    patience: 25

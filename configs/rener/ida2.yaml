@@ -1,0 +1,14 @@
+extends: base.yaml
+
+experiment:
+  name: ida2
+
+data:
+  target: IDA2
+
+model:
+  residual_to: IDA1
+
+backtest:
+  benchmarks: [naive_similar_day, naive_d1, "naive_series:DAM", "naive_series:IDA1"]
+  reference: "naive_series:IDA1"

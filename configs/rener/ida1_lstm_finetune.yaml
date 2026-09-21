@@ -1,0 +1,8 @@
+extends: [ida1.yaml, ../models/lstm.yaml]
+
+experiment:
+  name: ida1-finetune
+
+model:
+  init_from: runs/REPLACE_WITH_PRETRAIN_RUN
+  freeze_modules: [encoder]

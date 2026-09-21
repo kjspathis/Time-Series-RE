@@ -1,4 +1,14 @@
 assets/datasets/
-wandb
-.DS_Store
+assets/cache/
+runs/
+logs/
+plots/
+wandb/
+.venv/
 __pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+.env
+*.egg-info/

@@ -1,0 +1,68 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tsre"
+version = "1.0.0"
+description = "Day-ahead and intraday electricity price forecasting."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "numpy>=2.0",
+    "pandas>=2.2",
+    "scipy>=1.13",
+    "scikit-learn>=1.5",
+    "torch>=2.4",
+    "omegaconf>=2.3",
+    "openpyxl>=3.1",
+    "matplotlib>=3.8",
+    "requests>=2.31",
+    "tqdm>=4.66",
+]
+
+[project.optional-dependencies]
+hf = ["transformers>=5.0", "datasets>=3.0", "huggingface_hub>=0.30"]
+timesfm = ["timesfm[torch]>=3.0"]
+tuning = ["optuna>=4.0"]
+tracking = ["wandb>=0.19"]
+dev = ["pytest>=8.0", "ruff>=0.12", "pycodestyle>=2.12"]
+all = ["tsre[hf,timesfm,tuning,tracking]"]
+
+[project.scripts]
+tsre = "tsre.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["tsre*"]
+
+[tool.ruff]
+line-length = 79
+target-version = "py311"
+extend-exclude = [".venv", "runs", "assets", "wandb", "logs"]
+
+[tool.ruff.format]
+quote-style = "double"
+docstring-code-format = false
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "N", "D", "B", "UP", "ERA", "C4", "SIM"]
+ignore = ["D105", "D107"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.pycodestyle]
+max-doc-length = 72
+
+[tool.ruff.lint.isort]
+known-first-party = ["tsre"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+pythonpath = ["."]
+markers = [
+    "network: tests that download data or checkpoints",
+    "slow: tests that take more than a few seconds",
+]

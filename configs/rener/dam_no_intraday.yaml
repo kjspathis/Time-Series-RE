@@ -1,0 +1,16 @@
+extends: dam.yaml
+
+experiment:
+  name: dam-no-intraday
+
+data:
+  inputs:
+    - DAM
+    - res_forecast
+    - load_forecast
+    - mandatory_hydro
+    - reserve_requirement
+    - ntc_gr_it
+    - ntc_it_gr
+    - ntc_gr_bg
+    - ntc_bg_gr

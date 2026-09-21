@@ -1,0 +1,9 @@
+tuning:
+  trials: 30
+  metric: mae
+  search_space:
+    model.params.hidden_size: {type: int, low: 32, high: 256, log: true}
+    model.params.num_layers: {type: int, low: 1, high: 3}
+    model.params.dropout: {type: float, low: 0.0, high: 0.4}
+    train.learning_rate: {type: float, low: 0.0001, high: 0.01, log: true}
+    data.lookback_days: {type: categorical, choices: [7, 14]}

@@ -1,0 +1,85 @@
+experiment:
+  name: rener
+  seed: 42
+  output_dir: runs
+  device: auto
+  log_level: INFO
+
+data:
+  source: rener
+  markets_file: configs/markets/henex.yaml
+  target: DAM
+  inputs:
+    - DAM
+    - IDA1
+    - IDA2
+    - IDA3
+    - res_forecast
+    - load_forecast
+    - mandatory_hydro
+    - reserve_requirement
+    - ntc_gr_it
+    - ntc_it_gr
+    - ntc_gr_bg
+    - ntc_bg_gr
+  calendar_features: [slot, day_of_week, weekend, day_of_year, holiday]
+  holiday_calendar: GR
+  resolution_minutes: 60
+  lookback_days: 7
+  missing:
+    max_missing_target_fraction: 0.0
+    max_missing_past_fraction: 0.3
+    max_missing_future_fraction: 0.0
+  rener:
+    cache_dir: assets/cache
+    files:
+      - path: assets/datasets/All_Markets_merged.xlsx
+        timestamp_column: DateTime
+        columns:
+          DAM: DAM
+          IDA1: IDA1
+          IDA2: IDA2
+          IDA3: IDA3
+      - path: assets/datasets/DataForTrainingTest.xlsx
+        timestamp_column: STARTDATE
+        columns:
+          "DayAhead Price GR (€/MWh)": DAM
+          "RES Forecast (MW)": res_forecast
+          "DayAhead Load GR (MW)": load_forecast
+          "Mandatory Hydro (MW)": mandatory_hydro
+          "Reserve Requirement (MW)": reserve_requirement
+          "FTC DA GR→IT (MW)": ntc_gr_it
+          "FTC DA IT→GR (MW)": ntc_it_gr
+          "FTC DA GR→BG (MW)": ntc_gr_bg
+          "FTC DA BG→GR (MW)": ntc_bg_gr
+          "Scheduled Comm. GR→IT (MW)": scheduled_gr_it
+          "Scheduled Comm. IT→GR (MW)": scheduled_it_gr
+          "mFRR Price UP (€/MWh)": mfrr_up_price
+          "Temp2m_Athens_°C": temperature_athens
+          "Temp2m_Thessaloniki_°C": temperature_thessaloniki
+          "Temp2m_Patras_°C": temperature_patras
+          "Temp2m_Heraklion_°C": temperature_heraklion
+          "Temp2m_Larissa_°C": temperature_larissa
+
+split:
+  train_end: "2025-01-31"
+  valid_end: "2025-02-28"
+  test_end: "2025-05-30"
+
+model:
+  name: lear
+  clip_to_price_bounds: true
+
+backtest:
+  test_start: "2025-03-01"
+  test_end: "2025-05-30"
+  refit_every_days: 7
+  window: expanding
+  validation_days: 42
+  benchmarks: [naive_similar_day, naive_d1]
+  reference: naive_similar_day
+
+tracking:
+  wandb:
+    enabled: false
+    project: tsre-rener
