@@ -1,0 +1,28 @@
+experiment:
+  name: utsd-energy
+  seed: 42
+
+data:
+  source: utsd
+  markets_file: configs/markets/generic.yaml
+  target: value
+  inputs: []
+  calendar_features: []
+  resolution_minutes: 60
+  lookback_days: 7
+  missing:
+    max_missing_target_fraction: 0.1
+    max_missing_past_fraction: 0.3
+  utsd:
+    subset: UTSD-1G
+    shards: [79]
+    item_id_prefixes: [Energy]
+    max_series: 66
+    block_length: 24
+    min_blocks: 32
+    max_blocks: 200
+    valid_fraction: 0.1
+
+backtest:
+  benchmarks: [naive_d1, naive_d7]
+  reference: naive_d1

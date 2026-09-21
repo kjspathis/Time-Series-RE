@@ -1,0 +1,8 @@
+tuning:
+  trials: 40
+  metric: mae
+  search_space:
+    model.params.learning_rate: {type: float, low: 0.01, high: 0.2, log: true}
+    model.params.max_leaf_nodes: {type: int, low: 15, high: 127, log: true}
+    model.params.min_samples_leaf: {type: int, low: 5, high: 100, log: true}
+    model.params.max_iter: {type: int, low: 100, high: 1000, log: true}

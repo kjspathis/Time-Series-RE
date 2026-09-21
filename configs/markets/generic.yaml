@@ -1,0 +1,9 @@
+timezone: UTC
+unit: standardised units
+
+series:
+  value:
+    kind: market
+    description: Generic series whose block is known once it has ended
+    issuance: "D 00:00"
+    publication: "D+1 00:00"

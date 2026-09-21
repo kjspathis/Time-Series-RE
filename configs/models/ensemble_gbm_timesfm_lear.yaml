@@ -1,0 +1,16 @@
+model:
+  name: ensemble
+  params:
+    method: mean
+    members:
+      - name: gbm
+        params:
+          lag_days: [1, 2, 7]
+      - name: timesfm
+        params:
+          version: "3.0"
+          use_covariates: true
+      - name: lear
+        params:
+          market_lags: [1, 2, 3, 7]
+          exogenous_lags: [1, 7]

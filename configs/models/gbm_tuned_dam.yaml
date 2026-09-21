@@ -1,0 +1,9 @@
+model:
+  name: gbm
+  params:
+    lag_days: [1, 2, 7]
+    loss: absolute_error
+    learning_rate: 0.0839
+    max_iter: 342
+    max_leaf_nodes: 26
+    min_samples_leaf: 67

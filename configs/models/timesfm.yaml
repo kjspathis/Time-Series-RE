@@ -1,0 +1,7 @@
+model:
+  name: timesfm
+  params:
+    version: "3.0"
+    use_covariates: true
+    use_calendar_covariates: true
+    batch_size: 16

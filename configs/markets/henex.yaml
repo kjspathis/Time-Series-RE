@@ -1,0 +1,96 @@
+timezone: Europe/Brussels
+unit: EUR/MWh
+availability_matrix: assets/theoretical/Market_Data_Availability_Matrix.csv
+
+series:
+  DAM:
+    kind: market
+    description: SDAC day-ahead auction, gate closure 12:00 CET on D-1
+    issuance: "D-1 11:00"
+    publication: "D-1 13:00"
+    price_bounds: [-500.0, 4000.0]
+  IDA1:
+    kind: market
+    description: SIDC intraday auction 1 at 15:00 CET on D-1
+    issuance: "D-1 14:00"
+    publication: "D-1 15:30"
+    price_bounds: [-9999.0, 9999.0]
+  IDA2:
+    kind: market
+    description: SIDC intraday auction 2 at 22:00 CET on D-1
+    issuance: "D-1 21:00"
+    publication: "D-1 22:30"
+    price_bounds: [-9999.0, 9999.0]
+  IDA3:
+    kind: market
+    description: SIDC intraday auction 3 at 10:00 CET on D, delivery 12:00-24:00
+    issuance: "D 09:00"
+    publication: "D 10:30"
+    delivery_start: "12:00"
+    delivery_end: "24:00"
+    price_bounds: [-9999.0, 9999.0]
+
+  res_forecast:
+    kind: exogenous
+    description: Day-ahead renewable generation forecast (MW)
+    publication: "D-1 10:00"
+  load_forecast:
+    kind: exogenous
+    description: Day-ahead load forecast (MW)
+    publication: "D-1 10:00"
+  mandatory_hydro:
+    kind: exogenous
+    description: Mandatory hydro injections (MW)
+    publication: "D-1 10:00"
+  reserve_requirement:
+    kind: exogenous
+    description: Reserve requirement (MW)
+    publication: "D-1 10:00"
+  ntc_gr_it:
+    kind: exogenous
+    description: Day-ahead transfer capacity Greece to Italy (MW)
+    publication: "D-1 10:00"
+  ntc_it_gr:
+    kind: exogenous
+    description: Day-ahead transfer capacity Italy to Greece (MW)
+    publication: "D-1 10:00"
+  ntc_gr_bg:
+    kind: exogenous
+    description: Day-ahead transfer capacity Greece to Bulgaria (MW)
+    publication: "D-1 10:00"
+  ntc_bg_gr:
+    kind: exogenous
+    description: Day-ahead transfer capacity Bulgaria to Greece (MW)
+    publication: "D-1 10:00"
+  scheduled_gr_it:
+    kind: exogenous
+    description: Day-ahead scheduled exchange Greece to Italy (MW)
+    publication: "D-1 13:00"
+  scheduled_it_gr:
+    kind: exogenous
+    description: Day-ahead scheduled exchange Italy to Greece (MW)
+    publication: "D-1 13:00"
+  mfrr_up_price:
+    kind: exogenous
+    description: mFRR upward balancing price, settled after delivery
+    publication: "D+1 01:00"
+  temperature_athens:
+    kind: exogenous
+    description: Observed 2 m temperature, use "D-1 06:00" for forecasts
+    publication: "D+1 01:00"
+  temperature_thessaloniki:
+    kind: exogenous
+    description: Observed 2 m temperature, use "D-1 06:00" for forecasts
+    publication: "D+1 01:00"
+  temperature_patras:
+    kind: exogenous
+    description: Observed 2 m temperature, use "D-1 06:00" for forecasts
+    publication: "D+1 01:00"
+  temperature_heraklion:
+    kind: exogenous
+    description: Observed 2 m temperature, use "D-1 06:00" for forecasts
+    publication: "D+1 01:00"
+  temperature_larissa:
+    kind: exogenous
+    description: Observed 2 m temperature, use "D-1 06:00" for forecasts
+    publication: "D+1 01:00"

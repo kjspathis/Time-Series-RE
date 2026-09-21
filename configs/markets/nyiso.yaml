@@ -1,0 +1,18 @@
+timezone: America/New_York
+unit: USD/MWh
+
+series:
+  DAM:
+    kind: market
+    description: NYISO day-ahead zonal LBMP, bids due 05:00 ET on D-1
+    issuance: "D-1 04:00"
+    publication: "D-1 11:00"
+    price_bounds: [-1000.0, 10000.0]
+  RT:
+    kind: exogenous
+    description: NYISO real-time zonal LBMP, final after the delivery day
+    publication: "D+1 01:00"
+  LOAD_FORECAST:
+    kind: exogenous
+    description: ISO load forecast from the file dated D-1, issued D-2 07:45
+    publication: "D-2 07:45"

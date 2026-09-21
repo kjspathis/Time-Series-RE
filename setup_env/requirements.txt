@@ -1,24 +1,2 @@
-transformers>=4.41.1
-datasets
-huggingface_hub
-scikit-learn
-pandas
-openpyxl
-accelerate
-torch
-torchinfo
-numpy
-matplotlib
-seaborn
-statsmodels
-tensorflow
-tf-keras
-wandb
-jupyterlab
-notebook
-ipywidgets
-scipy
-tqdm
-timesfm[pax]
-jax
-omegaconf
+-r requirements.lock.txt
+-e ..[all,dev]

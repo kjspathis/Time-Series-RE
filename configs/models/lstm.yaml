@@ -1,0 +1,21 @@
+model:
+  name: lstm
+  params:
+    embedding_size: 32
+    hidden_size: 64
+    num_layers: 2
+    dropout: 0.2
+
+train:
+  epochs: 300
+  batch_size: 32
+  optimizer: adamw
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  loss: mae
+  feature_scaling: robust
+  target_scaling: asinh
+  scheduler:
+    name: plateau
+  early_stopping:
+    patience: 25

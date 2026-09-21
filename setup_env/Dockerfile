@@ -1,33 +1,27 @@
-# Base image with Python 3.10
-FROM python:3.10-slim
+FROM python:3.11-slim
 
-# Set environment variables
-ENV DEBIAN_FRONTEND=noninteractive \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    build-essential \
-    git \
-    curl \
-    wget \
-    nano \
-    vim \
-    unzip \
-    libglib2.0-0 \
-    libsm6 \
-    libxrender1 \
-    libxext6 \
-    libgl1 \             
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends build-essential git \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy requirements file (we'll define it below)
-COPY requirements.txt .
+RUN useradd --create-home --uid 1000 forecaster
+WORKDIR /app
 
-# Install Python dependencies
-RUN pip install --upgrade pip && pip install -r requirements.txt
+COPY setup_env/requirements.lock.txt setup_env/requirements.lock.txt
+RUN pip install --upgrade pip \
+    && pip install -r setup_env/requirements.lock.txt
 
-# Set default command
-CMD ["jupyter", "notebook", "--ip=0.0.0.0", "--port=8888", "--allow-root"]
+COPY pyproject.toml README.md LICENSE main.py ./
+COPY tsre ./tsre
+COPY configs ./configs
+COPY assets/theoretical ./assets/theoretical
+RUN pip install --no-deps -e . \
+    && chown -R forecaster:forecaster /app
 
+USER forecaster
+ENTRYPOINT ["python", "main.py"]
+CMD ["--help"]
